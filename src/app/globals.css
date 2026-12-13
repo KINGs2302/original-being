@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
 :root {
+  --font-cormorant: "Cormorant Garamond", Georgia, serif;
+  --font-playfair: "Playfair Display", "Cormorant Garamond", Georgia, serif;
+  --font-inter: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-jetbrains: "JetBrains Mono", monospace;
+
   --ob-canvas-cool: #E7E9EC;
   --ob-canvas-warm: #EBE6E1;
   --ob-canvas-alabaster: #FAF9F6;
