@@ -1,6 +1,10 @@
 export const GET_DROP_01_PRODUCTS_QUERY = `
-  query GetDrop01Products($first: Int = 50) {
-    products(first: $first) {
+  query GetDrop01Products($first: Int = 50, $after: String) {
+    products(first: $first, after: $after) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       edges {
         node {
           id
@@ -9,6 +13,14 @@ export const GET_DROP_01_PRODUCTS_QUERY = `
           productType
           tags
           description
+          collections(first: 10) {
+            edges {
+              node {
+                handle
+                title
+              }
+            }
+          }
           images(first: 20) {
             edges {
               node {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -62,11 +62,13 @@ export function LiquidTabs({
     const cRect = container.getBoundingClientRect();
     const eRect = el.getBoundingClientRect();
     return {
-      x: eRect.left - cRect.left,
+      x: eRect.left - cRect.left + container.scrollLeft,
       width: eRect.width,
       height: eRect.height,
     };
   }, []);
+
+  const itemsKey = items.map((item) => item.id).join("|");
 
   const moveToIndex = useCallback(
     (index: number, animateLiquid: boolean) => {
@@ -104,20 +106,36 @@ export function LiquidTabs({
     [measureItem]
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    itemRefs.current = itemRefs.current.slice(0, items.length);
     if (!ready) {
       moveToIndex(activeIndex, false);
       return;
     }
     if (lastAnimatedIndex.current !== activeIndex) {
       moveToIndex(activeIndex, true);
+      const el = itemRefs.current[activeIndex];
+      el?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    } else {
+      moveToIndex(activeIndex, false);
     }
-  }, [activeIndex, moveToIndex, ready]);
+  }, [activeIndex, items.length, itemsKey, moveToIndex, ready]);
 
   useEffect(() => {
+    const container = containerRef.current;
     const onResize = () => moveToIndex(activeIndex, false);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+
+    let observer: ResizeObserver | null = null;
+    if (container && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => moveToIndex(activeIndex, false));
+      observer.observe(container);
+    }
+
+    return () => {
+      window.removeEventListener("resize", onResize);
+      observer?.disconnect();
+    };
   }, [activeIndex, moveToIndex]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -132,12 +150,15 @@ export function LiquidTabs({
     setIsDragging(true);
     setIsLiquid(true);
     const cRect = containerRef.current.getBoundingClientRect();
-    const pointerX = e.clientX - cRect.left;
+    const pointerX = e.clientX - cRect.left + containerRef.current.scrollLeft;
 
     setPill((prev) => {
       const clampedX = Math.max(
         4,
-        Math.min(cRect.width - prev.width - 4, pointerX - prev.width / 2)
+        Math.min(
+          containerRef.current!.scrollWidth - prev.width - 4,
+          pointerX - prev.width / 2
+        )
       );
       return {
         ...prev,
@@ -154,7 +175,7 @@ export function LiquidTabs({
     setIsDragging(false);
     suppressClick.current = true;
     const cRect = containerRef.current.getBoundingClientRect();
-    const releaseX = e.clientX - cRect.left;
+    const releaseX = e.clientX - cRect.left + containerRef.current.scrollLeft;
 
     let closestIdx = activeIndex;
     let minDist = Infinity;
@@ -162,7 +183,7 @@ export function LiquidTabs({
     itemRefs.current.forEach((el, idx) => {
       if (!el || items[idx]?.disabled) return;
       const r = el.getBoundingClientRect();
-      const center = r.left - cRect.left + r.width / 2;
+      const center = r.left - cRect.left + containerRef.current!.scrollLeft + r.width / 2;
       const dist = Math.abs(center - releaseX);
       if (dist < minDist) {
         minDist = dist;
@@ -232,7 +253,7 @@ export function LiquidTabs({
           ? "px-2.5 py-1 text-[10px]"
           : "px-4 py-1.5 text-[11px]";
         const itemClass = [
-          "relative z-10 shrink-0 rounded-full font-medium uppercase tracking-[0.16em] transition-colors duration-300",
+          "relative z-10 shrink-0 whitespace-nowrap rounded-full font-medium uppercase tracking-[0.16em] transition-colors duration-300",
           sizePad,
           item.disabled
             ? "cursor-not-allowed text-[#7A7A7A]/40 line-through"

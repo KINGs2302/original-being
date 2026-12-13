@@ -50,7 +50,7 @@ export function SizeGuideModal({
   onClose,
   category = "T-Shirts",
 }: SizeGuideModalProps) {
-  const rows = MEASUREMENTS[category];
+  const rows = MEASUREMENTS[category] ?? MEASUREMENTS["T-Shirts"];
 
   return (
     <AnimatePresence>

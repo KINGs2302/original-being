@@ -1,4 +1,9 @@
-export type ProductCategory = "T-Shirts" | "Hoodies" | "Jackets" | "Shorts";
+export type ProductCategory = string;
+
+export interface ProductCollection {
+  handle: string;
+  title: string;
+}
 
 export interface ProductVariant {
   id: string;
@@ -13,6 +18,7 @@ export interface Product {
   indexLabel: string;
   title: string;
   category: ProductCategory;
+  collections?: ProductCollection[];
   watermarkLabel: string;
   colorwayName: string;
   price: number;

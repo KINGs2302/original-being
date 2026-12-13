@@ -11,23 +11,32 @@ export const metadata = {
     "Explore the Original Being collection: heavyweight tees, French terry hoodies, and tailored outerwear.",
 };
 
-const VALID_CATEGORIES = new Set<ProductCategory>(["T-Shirts", "Hoodies", "Jackets", "Shorts"]);
-
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; collection?: string }>;
 }) {
-  const { category } = await searchParams;
-  const initialCategory: "All" | ProductCategory =
-    category && VALID_CATEGORIES.has(category as ProductCategory)
-      ? (category as ProductCategory)
-      : "All";
+  const { category, collection } = await searchParams;
   const products = await getDrop01Products();
+
+  const matchedCategory = category
+    ? products.find((p) => p.category.toLowerCase() === category.toLowerCase())?.category
+    : undefined;
+  const initialCategory: "All" | ProductCategory = matchedCategory ?? "All";
+
+  const matchedCollection = collection
+    ? products
+        .flatMap((p) => p.collections ?? [])
+        .find((c) => c.handle.toLowerCase() === collection.toLowerCase())?.handle
+    : undefined;
 
   return (
     <main>
-      <ShopStoreClient products={products} initialCategory={initialCategory} />
+      <ShopStoreClient
+        products={products}
+        initialCategory={initialCategory}
+        initialCollection={matchedCollection ?? "ALL"}
+      />
       <Footer />
     </main>
   );

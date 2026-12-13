@@ -1,6 +1,6 @@
 import { DROP_01_PRODUCTS } from "./mock";
 import { CART_CREATE_MUTATION, GET_DROP_01_PRODUCTS_QUERY } from "./queries";
-import { Product, ProductCategory, ProductVariant } from "./types";
+import { Product, ProductCategory, ProductCollection, ProductVariant } from "./types";
 
 const domain = process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN;
 const storefrontToken = process.env.NEXT_PUBLIC_SHOPIFY_STOREFRONT_ACCESS_TOKEN;
@@ -44,6 +44,10 @@ export async function shopifyFetch<T>({
 
 interface ShopifyProductResponse {
   products: {
+    pageInfo?: {
+      hasNextPage: boolean;
+      endCursor: string | null;
+    };
     edges: Array<{
       node: {
         id: string;
@@ -52,6 +56,11 @@ interface ShopifyProductResponse {
         productType: string;
         tags?: string[];
         description: string;
+        collections?: {
+          edges: Array<{
+            node: { handle: string; title: string };
+          }>;
+        };
         images: { edges: Array<{ node: { url: string } }> };
           variants: {
           edges: Array<{
@@ -73,8 +82,14 @@ interface ShopifyProductResponse {
   };
 }
 
+const DEFAULT_PALETTE = [
+  { stageBgHex: "#D8DCE2", stageGlowHex: "#EEF1F6", accentBarHex: "#141414" },
+  { stageBgHex: "#E3DCD2", stageGlowHex: "#F5EFE6", accentBarHex: "#3A322C" },
+  { stageBgHex: "#CFD4C9", stageGlowHex: "#E8EDE2", accentBarHex: "#2F3A32" },
+];
+
 const CATEGORY_PALETTES: Record<
-  ProductCategory,
+  string,
   Array<{ stageBgHex: string; stageGlowHex: string; accentBarHex: string }>
 > = {
   "T-Shirts": [
@@ -127,7 +142,7 @@ function pickDesignPalette(
   if (lower.includes("blue") || lower.includes("navy") || lower.includes("slate")) {
     return { stageBgHex: "#222B36", stageGlowHex: "#374759", accentBarHex: "#FAF9F6" };
   }
-  const pool = CATEGORY_PALETTES[category];
+  const pool = CATEGORY_PALETTES[category] ?? DEFAULT_PALETTE;
   return pool[idx % pool.length];
 }
 
@@ -157,16 +172,27 @@ function matchCategoryText(text: string): ProductCategory | null {
   return null;
 }
 
+function formatCategoryLabel(raw: string): string {
+  return raw
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 function normalizeCategory(
   productType: string,
   title = "",
   tags: string[] = []
 ): ProductCategory {
+  const cleanedType = productType.trim();
+  if (cleanedType) {
+    return matchCategoryText(cleanedType) || formatCategoryLabel(cleanedType);
+  }
   return (
     matchCategoryText(title) ||
     matchCategoryText(tags.join(" ")) ||
-    matchCategoryText(productType) ||
-    "T-Shirts"
+    "Other"
   );
 }
 
@@ -186,13 +212,29 @@ export async function getDrop01Products(): Promise<Product[]> {
   }
 
   try {
-    const data = await shopifyFetch<ShopifyProductResponse>({
-      query: GET_DROP_01_PRODUCTS_QUERY,
-      variables: { first: 50 },
-    });
+    const allEdges: ShopifyProductResponse["products"]["edges"] = [];
+    let after: string | null = null;
+    let hasNextPage = true;
+    const maxPages = 10;
 
-    const products = data.products.edges.map(({ node }, idx) => {
+    for (let page = 0; page < maxPages && hasNextPage; page++) {
+      const data: ShopifyProductResponse = await shopifyFetch<ShopifyProductResponse>({
+        query: GET_DROP_01_PRODUCTS_QUERY,
+        variables: { first: 50, after },
+      });
+
+      allEdges.push(...data.products.edges);
+      hasNextPage = Boolean(data.products.pageInfo?.hasNextPage && data.products.pageInfo?.endCursor);
+      after = data.products.pageInfo?.endCursor ?? null;
+    }
+
+    const products = allEdges.map(({ node }, idx) => {
       const category = normalizeCategory(node.productType || "", node.title || "", node.tags || []);
+      const collections: ProductCollection[] =
+        node.collections?.edges.map((e) => ({
+          handle: e.node.handle,
+          title: e.node.title,
+        })) ?? [];
       const variants: ProductVariant[] = node.variants.edges.map(({ node: v }) => ({
         id: v.id,
         size: extractVariantSize(v.title, v.selectedOptions),
@@ -215,6 +257,7 @@ export async function getDrop01Products(): Promise<Product[]> {
         indexLabel: String(idx + 1).padStart(2, "0"),
         title: node.title,
         category,
+        collections,
         watermarkLabel: node.watermarkLabel?.value || category,
         colorwayName: colorOpt?.value || "Studio Edition",
         price: Number(firstPrice?.amount || 0),

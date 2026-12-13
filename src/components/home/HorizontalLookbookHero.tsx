@@ -186,7 +186,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
             className="pl-[6vw] will-change-transform"
           >
             <span className="ob-liquid-lens-text whitespace-nowrap text-[clamp(64px,9.6vw,144px)] leading-none font-semibold uppercase tracking-[0.04em]">
-              {active.title}
+              {activeBeat === 0 ? "ORIGINAL BEING" : active.title}
             </span>
           </motion.div>
         </div>
