@@ -70,7 +70,7 @@ export function SizeGuideModal({
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: -18, opacity: 0, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 280, damping: 28 }}
-            className="liquid-sheet-backdrop liquid-sheet-lip relative z-10 w-full max-w-lg rounded-3xl p-6 text-[#141414] md:p-8"
+            className="liquid-sheet-backdrop liquid-sheet-lip relative z-10 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl p-5 text-[#141414] sm:p-6 md:p-8"
           >
         <div className="flex items-start justify-between border-b border-[#E2DFD7] pb-4">
           <div>

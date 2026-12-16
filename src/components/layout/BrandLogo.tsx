@@ -20,7 +20,7 @@ export function BrandLogo({
 
   return (
     <span
-      className={`inline-flex items-center gap-3 ${
+      className={`inline-flex items-center gap-2 sm:gap-3 ${
         variant === "auto" ? "text-[#141414]" : ""
       } ${className}`}
     >
@@ -30,7 +30,7 @@ export function BrandLogo({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="h-7 w-8 shrink-0"
+        className="h-6 w-7 shrink-0 sm:h-7 sm:w-8"
       >
         <path
           d="M41.5 3L11 30.5C18.5 32.5 23.5 34.5 27.5 39.5C29.8 42.4 30.2 46.8 28.2 53L36 44C39.2 39.8 39.5 35.2 35.5 31.2C32.2 27.9 26.8 26.8 20.5 26.5L41.5 3Z"
@@ -45,7 +45,7 @@ export function BrandLogo({
       {showWordmark && (
         <span
           style={{ color: fill }}
-          className="text-[13px] font-semibold uppercase tracking-[0.26em] sm:text-[14px]"
+          className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.18em] sm:text-[14px] sm:tracking-[0.26em]"
         >
           Original Being
         </span>

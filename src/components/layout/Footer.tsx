@@ -74,7 +74,7 @@ export function Footer() {
             </ul>
           </div>
 
-          <div>
+          <div className="col-span-2 md:col-span-1">
             <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
               Commerce
             </p>

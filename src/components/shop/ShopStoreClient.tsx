@@ -91,8 +91,12 @@ export function ShopStoreClient({
     }
 
     if (sizeFilter !== "ALL") {
-      list = list.filter((p) =>
-        p.variants.some((v) => v.size === sizeFilter && v.availableForSale)
+      list = list.filter(
+        (p) =>
+          p.variants.some((v) => v.size === sizeFilter && v.availableForSale) ||
+          p.colorOptions?.some((c) =>
+            c.variants.some((v) => v.size === sizeFilter && v.availableForSale)
+          )
       );
     }
 
@@ -104,6 +108,7 @@ export function ShopStoreClient({
           p.colorwayName.toLowerCase().includes(q) ||
           p.gsmSpec.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
+          p.colorOptions?.some((c) => c.name.toLowerCase().includes(q)) ||
           p.collections?.some((c) => c.title.toLowerCase().includes(q))
       );
     }
@@ -142,8 +147,8 @@ export function ShopStoreClient({
       </section>
 
       {/* Filter & Control Toolbar */}
-      <section className="liquid-glass-sheet sticky top-[78px] z-30 border-b border-[#D6D3CD]/70 px-5 py-3.5 md:px-10 lg:px-14">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3">
+      <section className="liquid-glass-sheet sticky top-[68px] z-30 border-b border-[#D6D3CD]/70 px-4 py-3 sm:top-[78px] sm:px-5 sm:py-3.5 md:px-10 lg:px-14">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2.5 sm:gap-3">
           {/* Row 1: Dynamic Category Tabs (scrolls cleanly without wrapping or flickering) */}
           <div className="flex w-full items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <LiquidTabs
@@ -161,17 +166,17 @@ export function ShopStoreClient({
           </div>
 
           {/* Row 2: Search, Collection, Size, Sort & Grid Density */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               {/* Search */}
-              <div className="liquid-nav-track liquid-focus-ring shrink-0 px-3 py-1.5">
+              <div className="liquid-nav-track liquid-focus-ring min-w-[140px] flex-1 px-3 py-1.5 sm:flex-none">
                 <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[#7A7A7A]" />
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Filter designs..."
-                  className="w-32 bg-transparent text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:outline-none sm:w-40"
+                  className="w-full bg-transparent text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:outline-none sm:w-40"
                 />
               </div>
 
@@ -181,7 +186,7 @@ export function ShopStoreClient({
                   aria-label="Filter by collection"
                   value={collectionFilter}
                   onChange={(e) => setCollectionFilter(e.target.value)}
-                  className="liquid-nav-track liquid-focus-ring shrink-0 cursor-pointer px-3.5 py-1.5 font-mono-spec text-[10px] uppercase tracking-wider text-[#141414] focus:outline-none"
+                  className="liquid-nav-track liquid-focus-ring min-h-[34px] shrink-0 cursor-pointer px-3 py-1.5 font-mono-spec text-[10px] uppercase tracking-wider text-[#141414] focus:outline-none sm:px-3.5"
                 >
                   <option value="ALL">Collection: All</option>
                   {collections.map((col) => (
@@ -193,7 +198,7 @@ export function ShopStoreClient({
               )}
 
               {/* Dynamic Size Filter with Liquid Lens */}
-              <div className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto sm:max-w-full">
                 <SlidersHorizontal className="h-3 w-3 shrink-0 text-[#7A7A7A]" />
                 <LiquidTabs
                   compact
@@ -205,13 +210,13 @@ export function ShopStoreClient({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2.5 sm:justify-end">
               {/* Sort */}
               <select
                 aria-label="Sort products"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="liquid-nav-track liquid-focus-ring shrink-0 cursor-pointer px-3.5 py-1.5 font-mono-spec text-[10px] uppercase tracking-wider text-[#141414] focus:outline-none"
+                className="liquid-nav-track liquid-focus-ring min-h-[34px] shrink-0 cursor-pointer px-3 py-1.5 font-mono-spec text-[10px] uppercase tracking-wider text-[#141414] focus:outline-none sm:px-3.5"
               >
                 <option value="featured">Sort: Featured</option>
                 <option value="price-asc">Price: Low to High</option>
@@ -242,7 +247,7 @@ export function ShopStoreClient({
       </section>
 
       {/* Product Grid */}
-      <section className="px-5 py-12 md:px-10 lg:px-14">
+      <section className="px-4 py-8 sm:px-5 sm:py-12 md:px-10 lg:px-14">
         <div className="mx-auto max-w-7xl">
           {filtered.length === 0 ? (
             <div className="rounded-3xl border border-[#D6D3CD] bg-[#F2F0EB]/60 py-20 text-center">

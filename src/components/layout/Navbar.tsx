@@ -53,6 +53,7 @@ export function Navbar({ products }: NavbarProps) {
           p.title.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
           p.colorwayName.toLowerCase().includes(q) ||
+          p.colorOptions?.some((c) => c.name.toLowerCase().includes(q)) ||
           p.gsmSpec.toLowerCase().includes(q)
         );
       })
@@ -64,7 +65,7 @@ export function Navbar({ products }: NavbarProps) {
         <LiquidGlass
           variant="pill"
           refract
-          className={`mx-auto flex h-[58px] max-w-[1520px] items-center justify-between rounded-full px-5 ${
+          className={`mx-auto flex h-[52px] max-w-[1520px] items-center justify-between gap-2 rounded-full px-3.5 sm:h-[58px] sm:px-5 ${
             scrolled || !isHome ? "" : "opacity-95"
           }`}
         >
@@ -87,8 +88,10 @@ export function Navbar({ products }: NavbarProps) {
           </nav>
 
           {/* Right: Theme Toggle, Glass Action Pills & Mobile Toggle */}
-          <div className="flex items-center gap-2.5">
-            <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -102,7 +105,7 @@ export function Navbar({ products }: NavbarProps) {
               type="button"
               onClick={openCart}
               aria-label={`Open shopping bag (${totalQuantity} items)`}
-              className="liquid-glass liquid-glass-interactive relative flex h-9 items-center gap-2 rounded-full px-3 text-[#141414] active:scale-[0.96]"
+              className="liquid-glass liquid-glass-interactive relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[#141414] active:scale-[0.96] sm:gap-2 sm:px-3"
             >
               <span className="hidden font-mono-spec text-[10px] font-medium uppercase tracking-[0.18em] sm:inline">
                 Bag
@@ -171,6 +174,12 @@ export function Navbar({ products }: NavbarProps) {
                     Shipping &amp; Returns
                   </Link>
                 </div>
+                <div className="flex items-center justify-between border-t border-[#141414]/10 pt-3 sm:hidden">
+                  <span className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+                    Appearance
+                  </span>
+                  <ThemeToggle />
+                </div>
               </nav>
             </motion.div>
           )}
@@ -196,7 +205,7 @@ export function Navbar({ products }: NavbarProps) {
               exit={{ y: -22, opacity: 0, scaleY: 0.95 }}
               transition={{ type: "spring", stiffness: 260, damping: 28, mass: 0.9 }}
               style={{ transformOrigin: "top" }}
-              className="liquid-sheet-backdrop liquid-sheet-lip relative z-10 mx-auto w-full max-w-4xl rounded-3xl px-6 py-7"
+              className="liquid-sheet-backdrop liquid-sheet-lip relative z-10 mx-auto max-h-[calc(100dvh-24px)] w-full max-w-4xl overflow-y-auto rounded-3xl px-4 py-5 sm:px-6 sm:py-7"
             >
               <div className="liquid-glass-card flex items-center justify-between rounded-full px-5 py-2.5">
                 <div className="flex flex-1 items-center gap-3">

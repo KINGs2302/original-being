@@ -21,6 +21,20 @@ export const GET_DROP_01_PRODUCTS_QUERY = `
               }
             }
           }
+          options {
+            name
+            optionValues {
+              name
+              swatch {
+                color
+                image {
+                  previewImage {
+                    url
+                  }
+                }
+              }
+            }
+          }
           images(first: 20) {
             edges {
               node {
@@ -29,12 +43,16 @@ export const GET_DROP_01_PRODUCTS_QUERY = `
               }
             }
           }
-          variants(first: 25) {
+          variants(first: 50) {
             edges {
               node {
                 id
                 title
                 availableForSale
+                image {
+                  url
+                  altText
+                }
                 selectedOptions {
                   name
                   value

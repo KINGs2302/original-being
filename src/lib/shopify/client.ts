@@ -1,7 +1,13 @@
-import { deriveStageGlowHex } from "./format";
+import { deriveColorSwatch, deriveStageGlowHex } from "./format";
 import { DROP_01_PRODUCTS } from "./mock";
 import { CART_CREATE_MUTATION, GET_DROP_01_PRODUCTS_QUERY } from "./queries";
-import { Product, ProductCategory, ProductCollection, ProductVariant } from "./types";
+import {
+  Product,
+  ProductCategory,
+  ProductCollection,
+  ProductColorOption,
+  ProductVariant,
+} from "./types";
 
 const domain = process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN;
 const storefrontToken = process.env.NEXT_PUBLIC_SHOPIFY_STOREFRONT_ACCESS_TOKEN;
@@ -62,13 +68,24 @@ interface ShopifyProductResponse {
             node: { handle: string; title: string };
           }>;
         };
+        options?: Array<{
+          name: string;
+          optionValues?: Array<{
+            name: string;
+            swatch?: {
+              color?: string | null;
+              image?: { previewImage?: { url: string } | null } | null;
+            } | null;
+          }>;
+        }>;
         images: { edges: Array<{ node: { url: string } }> };
-          variants: {
+        variants: {
           edges: Array<{
             node: {
               id: string;
               title: string;
               availableForSale: boolean;
+              image?: { url: string } | null;
               selectedOptions?: Array<{ name: string; value: string }>;
               price: { amount: string; currencyCode: string };
             };
@@ -232,19 +249,28 @@ export async function getDrop01Products(): Promise<Product[]> {
       after = data.products.pageInfo?.endCursor ?? null;
     }
 
-    const products = allEdges.map(({ node }, idx) => {
+    const rawMapped = allEdges.map(({ node }, idx) => {
       const category = normalizeCategory(node.productType || "", node.title || "", node.tags || []);
       const collections: ProductCollection[] =
         node.collections?.edges.map((e) => ({
           handle: e.node.handle,
           title: e.node.title,
         })) ?? [];
-      const variants: ProductVariant[] = node.variants.edges.map(({ node: v }) => ({
-        id: v.id,
-        size: extractVariantSize(v.title, v.selectedOptions),
-        availableForSale: v.availableForSale,
-        price: Number(v.price.amount),
-      }));
+
+      const tags = node.tags || [];
+      const variants: ProductVariant[] = node.variants.edges.map(({ node: v }) => {
+        const vColor = v.selectedOptions?.find(
+          (o) => o.name.toLowerCase() === "color" || o.name.toLowerCase() === "colour"
+        )?.value;
+        return {
+          id: v.id,
+          size: extractVariantSize(v.title, v.selectedOptions),
+          color: vColor,
+          image: v.image?.url || undefined,
+          availableForSale: v.availableForSale,
+          price: Number(v.price.amount),
+        };
+      });
 
       const firstPrice = node.variants.edges[0]?.node.price;
       const colorOpt = node.variants.edges[0]?.node.selectedOptions?.find(
@@ -252,7 +278,7 @@ export async function getDrop01Products(): Promise<Product[]> {
       );
 
       const colorwayName = colorOpt?.value || "Studio Edition";
-      const palette = pickDesignPalette(node.title, category, idx, colorwayName, node.tags || []);
+      const palette = pickDesignPalette(node.title, category, idx, colorwayName, tags);
       const customStageBgHex = node.stageBgHex?.value?.trim();
       const stageBgHex = customStageBgHex || palette.stageBgHex;
       const stageGlowHex = customStageBgHex
@@ -261,7 +287,50 @@ export async function getDrop01Products(): Promise<Product[]> {
       const rawImages = node.images.edges.map((e) => e.node.url);
       const { images, characterImages } = splitShopifyImages(rawImages);
 
-      return {
+      // Build internal colorOptions when a single Shopify product contains multiple Color variants
+      const shopifyColorValues = node.options?.find(
+        (o) => o.name.toLowerCase() === "color" || o.name.toLowerCase() === "colour"
+      )?.optionValues;
+      const distinctColors = Array.from(
+        new Set(variants.map((v) => v.color).filter((c): c is string => Boolean(c)))
+      );
+
+      let colorOptions: ProductColorOption[] | undefined;
+      if (distinctColors.length > 1) {
+        colorOptions = distinctColors.map((cName, cIdx) => {
+          const matchingVariants = variants.filter((v) => v.color === cName);
+          const shopifySwatch = shopifyColorValues?.find(
+            (ov) => ov.name.toLowerCase() === cName.toLowerCase()
+          )?.swatch;
+          const swatch = deriveColorSwatch(cName, cIdx, tags, shopifySwatch?.color);
+          const cPalette = pickDesignPalette(node.title, category, cIdx, cName, tags);
+          const primaryImg =
+            matchingVariants.find((v) => v.image)?.image ||
+            shopifySwatch?.image?.previewImage?.url ||
+            images[0] ||
+            "";
+          const colorImages = Array.from(
+            new Set([primaryImg, ...images].filter(Boolean))
+          );
+
+          return {
+            name: cName,
+            handle: node.handle,
+            hex: swatch.hex,
+            gradient: swatch.gradient,
+            image: primaryImg,
+            images: colorImages,
+            stageBgHex: customStageBgHex || cPalette.stageBgHex,
+            stageGlowHex: customStageBgHex
+              ? deriveStageGlowHex(customStageBgHex)
+              : cPalette.stageGlowHex,
+            accentBarHex: node.accentBarHex?.value || cPalette.accentBarHex,
+            variants: matchingVariants,
+          };
+        });
+      }
+
+      const product: Product = {
         id: node.id,
         handle: node.handle,
         indexLabel: String(idx + 1).padStart(2, "0"),
@@ -279,15 +348,167 @@ export async function getDrop01Products(): Promise<Product[]> {
         accentBarHex: node.accentBarHex?.value || palette.accentBarHex,
         images,
         characterImages,
+        colorOptions,
         variants,
       };
+
+      return { product, tags };
     });
 
+    const products = mergeColorGroupedProducts(rawMapped);
     return products.length > 0 ? products : DROP_01_PRODUCTS;
   } catch {
     // shortcut: falls back to mock catalog if Shopify fetch fails; remove fallback once live products are verified
     return DROP_01_PRODUCTS;
   }
+}
+
+const COLOR_WORD_SUFFIX_RE =
+  /^(.*?)\s*[-–·|:]?\s*\b(black|blue|navy|red|maroon|crimson|green|olive|moss|forest|white|cream|alabaster|ivory|grey|gray|charcoal|beige|sand|brown|pink|purple|orange|yellow)\s+colou?r\s*$/i;
+const COLOR_LABEL_SUFFIX_RE =
+  /^(.*?)\s*[-–·|:]?\s*\bcolou?r\s+(\d+|[a-z]+)\s*$/i;
+
+function toTitleCase(input: string): string {
+  return input
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function extractDesignGroup(
+  title: string,
+  tags: string[]
+): { groupKey: string; baseTitle: string; colorLabel: string | null } {
+  const cleanTitle = title.trim();
+
+  // Explicit tag override (e.g. "group:nice" or "design:spider")
+  for (const tag of tags) {
+    const tagMatch = tag.trim().match(/^(?:group|design)\s*:\s*(.+)$/i);
+    if (tagMatch) {
+      const stripped = cleanTitle
+        .replace(/\s*[-–·|:]?\s*\bcolou?r\s+\d+\s*$/i, "")
+        .replace(/\s*[-–·|:]?\s*\bcolou?r\s+[a-z]+\s*$/i, "")
+        .trim();
+      const suffixMatch =
+        cleanTitle.match(COLOR_LABEL_SUFFIX_RE) ||
+        cleanTitle.match(COLOR_WORD_SUFFIX_RE);
+      return {
+        groupKey: `tag:${tagMatch[1].trim().toLowerCase()}`,
+        baseTitle: toTitleCase(stripped || tagMatch[1]),
+        colorLabel: suffixMatch ? toTitleCase(suffixMatch[2]) : null,
+      };
+    }
+  }
+
+  // Pattern 1: "nice color 1", "spider design color blue"
+  const labelMatch = cleanTitle.match(COLOR_LABEL_SUFFIX_RE);
+  if (labelMatch && labelMatch[1].trim()) {
+    const rawBase = labelMatch[1].trim();
+    const rawVal = labelMatch[2].trim();
+    const colorLabel = /^\d+$/.test(rawVal)
+      ? `Color ${rawVal}`
+      : toTitleCase(rawVal);
+    return {
+      groupKey: rawBase.toLowerCase(),
+      baseTitle: toTitleCase(rawBase),
+      colorLabel,
+    };
+  }
+
+  // Pattern 2: "spider design black color"
+  const wordMatch = cleanTitle.match(COLOR_WORD_SUFFIX_RE);
+  if (wordMatch && wordMatch[1].trim()) {
+    const rawBase = wordMatch[1].trim();
+    return {
+      groupKey: rawBase.toLowerCase(),
+      baseTitle: toTitleCase(rawBase),
+      colorLabel: toTitleCase(wordMatch[2].trim()),
+    };
+  }
+
+  return {
+    groupKey: cleanTitle.toLowerCase(),
+    baseTitle: cleanTitle,
+    colorLabel: null,
+  };
+}
+
+function sortColorIndex(label: string): number {
+  const num = label.match(/(\d+)/);
+  return num ? parseInt(num[1], 10) : Number.MAX_SAFE_INTEGER;
+}
+
+function mergeColorGroupedProducts(
+  entries: Array<{ product: Product; tags: string[] }>
+): Product[] {
+  const buckets = new Map<
+    string,
+    Array<{ product: Product; tags: string[]; baseTitle: string; colorLabel: string | null }>
+  >();
+
+  for (const entry of entries) {
+    const info = extractDesignGroup(entry.product.title, entry.tags);
+    const bucketKey = `${entry.product.category}::${info.groupKey}`;
+    const list = buckets.get(bucketKey) ?? [];
+    list.push({
+      ...entry,
+      baseTitle: info.baseTitle,
+      colorLabel: info.colorLabel,
+    });
+    buckets.set(bucketKey, list);
+  }
+
+  const merged: Product[] = [];
+
+  for (const group of buckets.values()) {
+    if (group.length === 1 || group[0].product.colorOptions?.length) {
+      merged.push(group[0].product);
+      continue;
+    }
+
+    // Sort numerically if labels are "Color 1", "Color 2", ...
+    const sorted = [...group].sort((a, b) => {
+      const na = sortColorIndex(a.colorLabel || a.product.title);
+      const nb = sortColorIndex(b.colorLabel || b.product.title);
+      if (na !== nb) return na - nb;
+      return a.product.title.localeCompare(b.product.title);
+    });
+
+    const primary = sorted[0].product;
+    const colorOptions: ProductColorOption[] = sorted.map((item, idx) => {
+      const label =
+        item.colorLabel ||
+        (item.product.colorwayName !== "Studio Edition"
+          ? item.product.colorwayName
+          : `Edition ${idx + 1}`);
+      const swatch = deriveColorSwatch(label, idx, item.tags);
+      return {
+        name: label,
+        handle: item.product.handle,
+        hex: swatch.hex,
+        gradient: swatch.gradient,
+        image: item.product.images[0] || "",
+        images: item.product.images,
+        stageBgHex: item.product.stageBgHex,
+        stageGlowHex: item.product.stageGlowHex,
+        accentBarHex: item.product.accentBarHex,
+        variants: item.product.variants,
+      };
+    });
+
+    merged.push({
+      ...primary,
+      title: sorted[0].baseTitle,
+      colorwayName: colorOptions[0].name,
+      colorOptions,
+    });
+  }
+
+  return merged.map((p, idx) => ({
+    ...p,
+    indexLabel: String(idx + 1).padStart(2, "0"),
+  }));
 }
 
 interface CartCreateResponse {
@@ -318,5 +539,7 @@ export async function createShopifyCheckout(
 
 export async function getProductByHandle(handle: string): Promise<Product | undefined> {
   const products = await getDrop01Products();
-  return products.find((p) => p.handle === handle);
+  return products.find(
+    (p) => p.handle === handle || p.colorOptions?.some((c) => c.handle === handle)
+  );
 }

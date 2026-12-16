@@ -8,8 +8,23 @@ export interface ProductCollection {
 export interface ProductVariant {
   id: string;
   size: string;
+  color?: string;
+  image?: string;
   availableForSale: boolean;
   price: number;
+}
+
+export interface ProductColorOption {
+  name: string;
+  handle: string;
+  hex: string;
+  gradient: string;
+  image: string;
+  images: string[];
+  stageBgHex: string;
+  stageGlowHex?: string;
+  accentBarHex: string;
+  variants: ProductVariant[];
 }
 
 export interface Product {
@@ -30,6 +45,7 @@ export interface Product {
   accentBarHex: string;
   images: string[];
   characterImages?: string[];
+  colorOptions?: ProductColorOption[];
   variants: ProductVariant[];
 }
 

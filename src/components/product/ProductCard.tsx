@@ -1,11 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { Plus, X } from "lucide-react";
 import { Product } from "@/lib/shopify/types";
 import { formatPrice } from "@/lib/shopify/format";
 import { useCart } from "@/components/cart/CartContext";
 import { LiquidGlass } from "@/components/layout/LiquidGlass";
+import { ColorSwatchDot } from "./ColorSwatchDot";
 
 interface ProductCardProps {
   product: Product;
@@ -13,6 +15,27 @@ interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCart();
+  const [canHover, setCanHover] = useState(true);
+  const [touchOpen, setTouchOpen] = useState(false);
+  const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+
+  const colorOptions = product.colorOptions;
+  const activeColor = colorOptions?.[selectedColorIdx];
+  const displayImage = activeColor?.image || product.images[0];
+  const displayColorName = activeColor?.name || product.colorwayName;
+  const displayHandle = activeColor?.handle || product.handle;
+  const activeVariants = activeColor?.variants?.length
+    ? activeColor.variants
+    : product.variants;
+  const displayStageBg = activeColor?.stageBgHex || product.stageBgHex;
+
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const sync = () => setCanHover(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const handleQuickAdd = (
     e: React.MouseEvent,
@@ -24,28 +47,33 @@ export function ProductCard({ product }: ProductCardProps) {
     addItem({
       variantId: variant.id,
       productId: product.id,
-      handle: product.handle,
+      handle: displayHandle,
       title: product.title,
-      colorwayName: product.colorwayName,
+      colorwayName: displayColorName,
       size: variant.size,
       price: variant.price,
       currency: product.currency,
-      image: product.images[0],
+      image: displayImage,
     });
+    setTouchOpen(false);
   };
+
+  const showSheet = canHover ? undefined : touchOpen;
 
   return (
     <div className="group flex flex-col">
-      <Link href={`/products/${product.handle}`} className="block">
+      <Link href={`/products/${displayHandle}`} className="block">
         <div
-          style={{ backgroundColor: product.stageBgHex }}
-          className="relative aspect-[3/4] w-full overflow-hidden"
+          style={{ backgroundColor: displayStageBg }}
+          className="relative aspect-[3/4] w-full overflow-hidden transition-colors duration-300"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={product.images[0]}
+            src={displayImage}
             alt={product.title}
-            className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            className={`h-full w-full object-cover object-top transition-transform duration-500 ease-out ${
+              canHover ? "group-hover:scale-[1.03]" : ""
+            }`}
           />
 
           {/* Top-left index badge */}
@@ -53,17 +81,43 @@ export function ProductCard({ product }: ProductCardProps) {
             {product.indexLabel}
           </span>
 
-          {/* Quick-add size bar on desktop hover */}
+          {/* Touch-only Quick Add toggle button (replaces hover on mobile/tablet) */}
+          {!canHover && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setTouchOpen((open) => !open);
+              }}
+              aria-label={touchOpen ? "Close quick add sizes" : "Quick add size"}
+              className="liquid-glass absolute right-2.5 bottom-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full text-[#141414] active:scale-[0.94]"
+            >
+              {touchOpen ? (
+                <X className="h-3.5 w-3.5" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
+
+          {/* Quick-add size sheet (hover-reveal on PC, tap-toggled on touch) */}
           <LiquidGlass
             variant="sheet"
             refract={false}
-            className="absolute right-3 bottom-3 left-3 hidden translate-y-4 rounded-2xl px-3 py-2.5 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 md:block"
+            className={`absolute right-2.5 bottom-2.5 left-2.5 rounded-2xl px-2.5 py-2 transition-all duration-300 sm:right-3 sm:bottom-3 sm:left-3 sm:px-3 sm:py-2.5 ${
+              canHover
+                ? "ob-hover-reveal"
+                : showSheet
+                  ? "z-10 translate-y-0 opacity-100"
+                  : "pointer-events-none translate-y-3 opacity-0"
+            }`}
           >
             <p className="mb-1.5 text-center font-mono-spec text-[9px] font-medium uppercase tracking-[0.18em] text-[#3A3A3A]">
               Quick Add
             </p>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
-              {product.variants.map((v) => (
+              {activeVariants.map((v) => (
                 <button
                   key={v.id}
                   type="button"
@@ -83,24 +137,43 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
       </Link>
 
-      <Link href={`/products/${product.handle}`} className="mt-3 block">
+      <Link href={`/products/${displayHandle}`} className="mt-3 block">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-[13px] font-medium text-[#141414] md:text-sm">
+          <h3 className="min-w-0 truncate text-[13px] font-medium text-[#141414] md:text-sm">
             {product.title}
           </h3>
-          <span className="text-[13px] font-medium text-[#141414]">
+          <span className="shrink-0 text-[13px] font-medium text-[#141414]">
             {formatPrice(product.price, product.currency)}
           </span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <p className="font-mono-spec text-[10px] uppercase tracking-wider text-[#7A7A7A]">
-            {product.colorwayName}
+          <p className="min-w-0 truncate font-mono-spec text-[10px] uppercase tracking-wider text-[#7A7A7A]">
+            {displayColorName}
           </p>
-          <p className="font-mono-spec text-[9px] uppercase tracking-wider text-[#7A7A7A]">
+          <p className="shrink-0 font-mono-spec text-[9px] uppercase tracking-wider text-[#7A7A7A]">
             {product.category}
           </p>
         </div>
       </Link>
+
+      {colorOptions && colorOptions.length > 1 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          {colorOptions.map((c, idx) => (
+            <ColorSwatchDot
+              key={`${product.id}-color-${c.handle}-${c.name}`}
+              label={c.name}
+              imageUrl={c.image}
+              fallbackGradient={c.gradient}
+              selected={idx === selectedColorIdx}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setSelectedColorIdx(idx);
+              }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

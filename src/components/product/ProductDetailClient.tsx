@@ -10,20 +10,40 @@ import { SizeGuideModal } from "./SizeGuideModal";
 import { ProductCard } from "./ProductCard";
 import { LiquidTabs } from "@/components/layout/LiquidTabs";
 import { LiquidGlass } from "@/components/layout/LiquidGlass";
+import { ColorSwatchDot } from "./ColorSwatchDot";
 
 interface ProductDetailClientProps {
   product: Product;
+  initialColorHandle?: string;
   relatedProducts?: Product[];
 }
 
 export function ProductDetailClient({
   product,
+  initialColorHandle,
   relatedProducts = [],
 }: ProductDetailClientProps) {
+  const colorOptions = product.colorOptions;
+  const initialColorIdx = colorOptions?.length
+    ? Math.max(
+        0,
+        colorOptions.findIndex((c) => c.handle === initialColorHandle)
+      )
+    : 0;
+  const [selectedColorIdx, setSelectedColorIdx] = useState<number>(initialColorIdx);
+  const activeColor = colorOptions?.[selectedColorIdx];
+  const activeVariants = activeColor?.variants?.length
+    ? activeColor.variants
+    : product.variants;
+  const activeColorName = activeColor?.name || product.colorwayName;
+  const activeStageBg = activeColor?.stageBgHex || product.stageBgHex;
+  const activeAccentBar = activeColor?.accentBarHex || product.accentBarHex;
+  const activeHandle = activeColor?.handle || product.handle;
+
   const defaultSize =
-    product.variants.find((v) => v.size === "M" && v.availableForSale)?.size ||
-    product.variants.find((v) => v.availableForSale)?.size ||
-    product.variants[0]?.size ||
+    activeVariants.find((v) => v.size === "M" && v.availableForSale)?.size ||
+    activeVariants.find((v) => v.availableForSale)?.size ||
+    activeVariants[0]?.size ||
     "M";
   const [selectedSize, setSelectedSize] = useState<string>(defaultSize);
   const [activeImage, setActiveImage] = useState(0);
@@ -31,23 +51,24 @@ export function ProductDetailClient({
   const { addItem } = useCart();
 
   const activeVariant =
-    product.variants.find((v) => v.size === selectedSize && v.availableForSale) ||
-    product.variants.find((v) => v.availableForSale);
+    activeVariants.find((v) => v.size === selectedSize && v.availableForSale) ||
+    activeVariants.find((v) => v.availableForSale);
 
-  const galleryImages = Array.from(new Set(product.images)).slice(0, 4);
+  const rawGallery = activeColor?.images?.length ? activeColor.images : product.images;
+  const galleryImages = Array.from(new Set(rawGallery)).slice(0, 4);
 
   const handleAdd = () => {
     if (!activeVariant) return;
     addItem({
       variantId: activeVariant.id,
       productId: product.id,
-      handle: product.handle,
+      handle: activeHandle,
       title: product.title,
-      colorwayName: product.colorwayName,
+      colorwayName: activeColorName,
       size: activeVariant.size,
       price: activeVariant.price,
       currency: product.currency,
-      image: product.images[0],
+      image: galleryImages[0] || product.images[0],
     });
   };
 
@@ -76,12 +97,12 @@ export function ProductDetailClient({
       </div>
 
       {/* Main 2-Column PDP */}
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-12 md:px-10">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:gap-10 sm:px-5 sm:py-12 md:grid-cols-12 md:px-10">
         {/* Left: 4-Angle Gallery */}
         <div className="md:col-span-7">
           <div
-            style={{ backgroundColor: product.stageBgHex }}
-            className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl"
+            style={{ backgroundColor: activeStageBg }}
+            className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl transition-colors duration-300"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -108,7 +129,7 @@ export function ProductDetailClient({
                   key={`${product.id}-gallery-${idx}`}
                   type="button"
                   onClick={() => setActiveImage(idx)}
-                  style={{ backgroundColor: product.stageBgHex }}
+                  style={{ backgroundColor: activeStageBg }}
                   className={`aspect-[3/4] overflow-hidden rounded-xl border transition-all ${
                     activeImage === idx
                       ? "border-[#141414] opacity-100"
@@ -132,24 +153,54 @@ export function ProductDetailClient({
           <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
             {product.category} · {product.gsmSpec}
           </p>
-          <h1 className="mt-3 text-3xl font-medium tracking-tight">{product.title}</h1>
+          <h1 className="mt-3 text-2xl font-medium tracking-tight sm:text-3xl">{product.title}</h1>
           <div className="mt-2 flex items-center gap-2.5">
             <span
-              style={{ backgroundColor: product.accentBarHex }}
-              className="inline-block h-2.5 w-2.5"
+              style={{ backgroundColor: activeAccentBar }}
+              className="inline-block h-2.5 w-2.5 rounded-full"
             />
             <p className="font-mono-spec text-xs uppercase tracking-wider text-[#7A7A7A]">
-              Color: {product.colorwayName}
+              Color: {activeColorName}
             </p>
           </div>
 
           <div className="mt-5">
             <span className="inline-block border-b border-[#141414] pb-1 text-lg font-semibold">
-              {formatPrice(product.price, product.currency)}
+              {formatPrice(activeVariant?.price ?? product.price, product.currency)}
             </span>
           </div>
 
           <p className="mt-6 text-sm leading-relaxed text-[#3A3A3A]">{product.story}</p>
+
+          {/* Color Gradient Selector */}
+          {colorOptions && colorOptions.length > 1 && (
+            <div className="mt-8">
+              <div className="flex items-center justify-between">
+                <span className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+                  Select Color · {activeColorName}
+                </span>
+                <span className="font-mono-spec text-[10px] uppercase tracking-[0.16em] text-[#7A7A7A]">
+                  {colorOptions.length} Shades
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {colorOptions.map((c, idx) => (
+                  <ColorSwatchDot
+                    key={`${product.id}-pdp-color-${c.handle}-${c.name}`}
+                    label={c.name}
+                    imageUrl={c.image}
+                    fallbackGradient={c.gradient}
+                    size="md"
+                    selected={idx === selectedColorIdx}
+                    onClick={() => {
+                      setSelectedColorIdx(idx);
+                      setActiveImage(0);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Size Selector + Size Guide Trigger */}
           <div className="mt-8">
@@ -167,21 +218,22 @@ export function ProductDetailClient({
               </button>
             </div>
 
-            <div className="mt-3">
+            <div className="mt-3 flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <LiquidTabs
-                items={product.variants.map((variant) => ({
+                className="w-fit shrink-0"
+                items={activeVariants.map((variant) => ({
                   id: variant.id,
                   label: variant.size,
                   disabled: !variant.availableForSale,
                 }))}
                 activeIndex={Math.max(
                   0,
-                  product.variants.findIndex(
+                  activeVariants.findIndex(
                     (v) => v.size === selectedSize && v.availableForSale
                   )
                 )}
                 onSelect={(_item, idx) => {
-                  const chosen = product.variants[idx];
+                  const chosen = activeVariants[idx];
                   if (chosen?.availableForSale) setSelectedSize(chosen.size);
                 }}
               />
@@ -235,7 +287,7 @@ export function ProductDetailClient({
       {relatedProducts.length > 0 && (
         <section className="border-t border-[#E2DFD7] px-5 py-16 md:px-10 lg:px-14">
           <div className="mx-auto max-w-6xl">
-            <div className="flex items-end justify-between">
+            <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
                   Complete the Uniform

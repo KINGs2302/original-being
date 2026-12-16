@@ -101,15 +101,15 @@ export function CartDrawer() {
                           className="h-full w-full object-cover"
                         />
                       </div>
-                      <div className="flex flex-1 flex-col justify-between">
+                      <div className="flex min-w-0 flex-1 flex-col justify-between">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h4 className="text-sm font-medium text-[#141414]">{item.title}</h4>
-                            <p className="mt-0.5 font-mono-spec text-[10px] uppercase tracking-wider text-[#7A7A7A]">
+                          <div className="min-w-0">
+                            <h4 className="truncate text-sm font-medium text-[#141414]">{item.title}</h4>
+                            <p className="mt-0.5 truncate font-mono-spec text-[10px] uppercase tracking-wider text-[#7A7A7A]">
                               {item.colorwayName} · Size {item.size}
                             </p>
                           </div>
-                          <span className="text-sm font-medium text-[#141414]">
+                          <span className="shrink-0 text-sm font-medium text-[#141414]">
                             {formatPrice(item.price * item.quantity, item.currency)}
                           </span>
                         </div>

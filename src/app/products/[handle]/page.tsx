@@ -7,7 +7,12 @@ export const revalidate = 60;
 
 export async function generateStaticParams() {
   const products = await getDrop01Products();
-  return products.map((p) => ({ handle: p.handle }));
+  const handles = new Set<string>();
+  for (const p of products) {
+    handles.add(p.handle);
+    p.colorOptions?.forEach((c) => handles.add(c.handle));
+  }
+  return Array.from(handles).map((handle) => ({ handle }));
 }
 
 export default async function ProductPage({
@@ -17,7 +22,9 @@ export default async function ProductPage({
 }) {
   const { handle } = await params;
   const allProducts = await getDrop01Products();
-  const product = allProducts.find((p) => p.handle === handle);
+  const product = allProducts.find(
+    (p) => p.handle === handle || p.colorOptions?.some((c) => c.handle === handle)
+  );
 
   if (!product) {
     notFound();
@@ -29,7 +36,11 @@ export default async function ProductPage({
 
   return (
     <>
-      <ProductDetailClient product={product} relatedProducts={relatedProducts} />
+      <ProductDetailClient
+        product={product}
+        initialColorHandle={handle}
+        relatedProducts={relatedProducts}
+      />
       <Footer />
     </>
   );
