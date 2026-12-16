@@ -1,3 +1,4 @@
+import { deriveStageGlowHex } from "./format";
 import { DROP_01_PRODUCTS } from "./mock";
 import { CART_CREATE_MUTATION, GET_DROP_01_PRODUCTS_QUERY } from "./queries";
 import { Product, ProductCategory, ProductCollection, ProductVariant } from "./types";
@@ -120,16 +121,19 @@ function splitShopifyImages(rawImages: string[]): {
 } {
   return {
     images: rawImages.slice(0, 4),
-    characterImages: rawImages.slice(-4),
+    // Pull up to the last 7 uploaded images so newly appended design shots drive the lookbook
+    characterImages: rawImages.slice(-7),
   };
 }
 
 function pickDesignPalette(
   title: string,
   category: ProductCategory,
-  idx: number
+  idx: number,
+  colorwayName = "",
+  tags: string[] = []
 ): { stageBgHex: string; stageGlowHex: string; accentBarHex: string } {
-  const lower = title.toLowerCase();
+  const lower = `${title} ${colorwayName} ${tags.join(" ")}`.toLowerCase();
   if (lower.includes("red") || lower.includes("crimson") || lower.includes("burgundy")) {
     return { stageBgHex: "#421D21", stageGlowHex: "#6D2E35", accentBarHex: "#FAF9F6" };
   }
@@ -247,7 +251,13 @@ export async function getDrop01Products(): Promise<Product[]> {
         (o) => o.name.toLowerCase() === "color" || o.name.toLowerCase() === "colour"
       );
 
-      const palette = pickDesignPalette(node.title, category, idx);
+      const colorwayName = colorOpt?.value || "Studio Edition";
+      const palette = pickDesignPalette(node.title, category, idx, colorwayName, node.tags || []);
+      const customStageBgHex = node.stageBgHex?.value?.trim();
+      const stageBgHex = customStageBgHex || palette.stageBgHex;
+      const stageGlowHex = customStageBgHex
+        ? deriveStageGlowHex(customStageBgHex)
+        : palette.stageGlowHex;
       const rawImages = node.images.edges.map((e) => e.node.url);
       const { images, characterImages } = splitShopifyImages(rawImages);
 
@@ -259,13 +269,13 @@ export async function getDrop01Products(): Promise<Product[]> {
         category,
         collections,
         watermarkLabel: node.watermarkLabel?.value || category,
-        colorwayName: colorOpt?.value || "Studio Edition",
+        colorwayName,
         price: Number(firstPrice?.amount || 0),
         currency: firstPrice?.currencyCode || "INR",
         gsmSpec: node.gsmSpec?.value || "PRINT ON DEMAND",
         story: node.description,
-        stageBgHex: node.stageBgHex?.value || palette.stageBgHex,
-        stageGlowHex: palette.stageGlowHex,
+        stageBgHex,
+        stageGlowHex,
         accentBarHex: node.accentBarHex?.value || palette.accentBarHex,
         images,
         characterImages,

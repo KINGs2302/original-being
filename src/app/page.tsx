@@ -16,8 +16,13 @@ function shuffleProducts(items: Product[]): Product[] {
   return copy;
 }
 
+const LOOKBOOK_MAX_PRODUCTS = 10;
+
 export default async function HomePage() {
-  const products = shuffleProducts(await getDrop01Products());
+  const products = shuffleProducts(await getDrop01Products()).slice(
+    0,
+    LOOKBOOK_MAX_PRODUCTS
+  );
 
   return (
     <main>
