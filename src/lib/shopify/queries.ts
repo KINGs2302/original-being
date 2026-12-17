@@ -11,6 +11,10 @@ export const GET_DROP_01_PRODUCTS_QUERY = `
           handle
           title
           productType
+          category {
+            id
+            name
+          }
           tags
           description
           collections(first: 10) {

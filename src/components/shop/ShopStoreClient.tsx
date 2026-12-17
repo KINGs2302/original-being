@@ -14,7 +14,7 @@ interface ShopStoreClientProps {
   subtitle?: string;
 }
 
-const PREFERRED_CATEGORY_ORDER = ["T-Shirts", "Hoodies", "Jackets", "Shorts"];
+const PREFERRED_CATEGORY_ORDER = ["T-Shirts", "Hoodies", "Sweatshirts", "Jackets", "Shorts"];
 const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "4XL"];
 
 type SortOption = "featured" | "price-asc" | "price-desc";

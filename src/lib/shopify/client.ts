@@ -61,6 +61,10 @@ interface ShopifyProductResponse {
         handle: string;
         title: string;
         productType: string;
+        category?: {
+          id: string;
+          name: string;
+        } | null;
         tags?: string[];
         description: string;
         collections?: {
@@ -202,10 +206,18 @@ function formatCategoryLabel(raw: string): string {
 }
 
 function normalizeCategory(
+  shopifyCategory: string,
   productType: string,
   title = "",
   tags: string[] = []
 ): ProductCategory {
+  const cleanedCategory = shopifyCategory.trim();
+  if (cleanedCategory) {
+    if (/^sweatshirts?$/i.test(cleanedCategory)) {
+      return "Sweatshirts";
+    }
+    return matchCategoryText(cleanedCategory) || formatCategoryLabel(cleanedCategory);
+  }
   const cleanedType = productType.trim();
   if (cleanedType) {
     return matchCategoryText(cleanedType) || formatCategoryLabel(cleanedType);
@@ -250,7 +262,12 @@ export async function getDrop01Products(): Promise<Product[]> {
     }
 
     const rawMapped = allEdges.map(({ node }, idx) => {
-      const category = normalizeCategory(node.productType || "", node.title || "", node.tags || []);
+      const category = normalizeCategory(
+        node.category?.name || "",
+        node.productType || "",
+        node.title || "",
+        node.tags || []
+      );
       const collections: ProductCollection[] =
         node.collections?.edges.map((e) => ({
           handle: e.node.handle,
