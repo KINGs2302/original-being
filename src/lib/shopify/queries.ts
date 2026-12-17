@@ -80,6 +80,23 @@ export const GET_DROP_01_PRODUCTS_QUERY = `
           gsmSpec: metafield(namespace: "custom", key: "gsm_spec") {
             value
           }
+          designGroup: metafield(namespace: "custom", key: "design_group") {
+            value
+          }
+          colorPattern: metafield(namespace: "shopify", key: "color-pattern") {
+            references(first: 5) {
+              edges {
+                node {
+                  ... on Metaobject {
+                    fields {
+                      key
+                      value
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

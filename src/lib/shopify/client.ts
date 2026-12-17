@@ -99,6 +99,16 @@ interface ShopifyProductResponse {
         accentBarHex?: { value: string } | null;
         watermarkLabel?: { value: string } | null;
         gsmSpec?: { value: string } | null;
+        designGroup?: { value: string } | null;
+        colorPattern?: {
+          references?: {
+            edges: Array<{
+              node: {
+                fields?: Array<{ key: string; value: string }>;
+              };
+            }>;
+          } | null;
+        } | null;
       };
     }>;
   };
@@ -294,7 +304,16 @@ export async function getDrop01Products(): Promise<Product[]> {
         (o) => o.name.toLowerCase() === "color" || o.name.toLowerCase() === "colour"
       );
 
-      const colorwayName = colorOpt?.value || "Studio Edition";
+      const colorPatternFields =
+        node.colorPattern?.references?.edges?.[0]?.node?.fields ?? [];
+      const categoryColorLabel = colorPatternFields
+        .find((f) => f.key === "label")
+        ?.value?.trim();
+      const categoryColorHex = colorPatternFields
+        .find((f) => f.key === "color")
+        ?.value?.trim();
+
+      const colorwayName = colorOpt?.value || categoryColorLabel || "Studio Edition";
       const palette = pickDesignPalette(node.title, category, idx, colorwayName, tags);
       const customStageBgHex = node.stageBgHex?.value?.trim();
       const stageBgHex = customStageBgHex || palette.stageBgHex;
@@ -369,7 +388,13 @@ export async function getDrop01Products(): Promise<Product[]> {
         variants,
       };
 
-      return { product, tags };
+      return {
+        product,
+        tags,
+        designGroup: node.designGroup?.value?.trim() || undefined,
+        categoryColorLabel: categoryColorLabel || undefined,
+        categoryColorHex: categoryColorHex || undefined,
+      };
     });
 
     const products = mergeColorGroupedProducts(rawMapped);
@@ -393,43 +418,55 @@ function toTitleCase(input: string): string {
     .join(" ");
 }
 
+function formatSuffixColorLabel(rawVal: string): string {
+  const trimmed = rawVal.trim();
+  return /^\d+$/.test(trimmed) ? `Color ${trimmed}` : toTitleCase(trimmed);
+}
+
 function extractDesignGroup(
   title: string,
-  tags: string[]
+  tags: string[],
+  designGroupMetafield?: string
 ): { groupKey: string; baseTitle: string; colorLabel: string | null } {
   const cleanTitle = title.trim();
+  const stripped = cleanTitle
+    .replace(/\s*[-–·|:]?\s*\bcolou?r\s+\d+\s*$/i, "")
+    .replace(/\s*[-–·|:]?\s*\bcolou?r\s+[a-z]+\s*$/i, "")
+    .trim();
+  const suffixMatch =
+    cleanTitle.match(COLOR_LABEL_SUFFIX_RE) ||
+    cleanTitle.match(COLOR_WORD_SUFFIX_RE);
+  const parsedColorLabel = suffixMatch ? formatSuffixColorLabel(suffixMatch[2]) : null;
 
-  // Explicit tag override (e.g. "group:nice" or "design:spider")
+  // 1. Explicit Shopify Product Metafield (custom.design_group)
+  if (designGroupMetafield) {
+    return {
+      groupKey: `meta:${designGroupMetafield.toLowerCase()}`,
+      baseTitle: toTitleCase(stripped || designGroupMetafield),
+      colorLabel: parsedColorLabel,
+    };
+  }
+
+  // 2. Explicit tag override (e.g. "group:nice" or "design:spider")
   for (const tag of tags) {
     const tagMatch = tag.trim().match(/^(?:group|design)\s*:\s*(.+)$/i);
     if (tagMatch) {
-      const stripped = cleanTitle
-        .replace(/\s*[-–·|:]?\s*\bcolou?r\s+\d+\s*$/i, "")
-        .replace(/\s*[-–·|:]?\s*\bcolou?r\s+[a-z]+\s*$/i, "")
-        .trim();
-      const suffixMatch =
-        cleanTitle.match(COLOR_LABEL_SUFFIX_RE) ||
-        cleanTitle.match(COLOR_WORD_SUFFIX_RE);
       return {
         groupKey: `tag:${tagMatch[1].trim().toLowerCase()}`,
         baseTitle: toTitleCase(stripped || tagMatch[1]),
-        colorLabel: suffixMatch ? toTitleCase(suffixMatch[2]) : null,
+        colorLabel: parsedColorLabel,
       };
     }
   }
 
-  // Pattern 1: "nice color 1", "spider design color blue"
+  // 3. Pattern 1: "nice color 1", "spider design color blue"
   const labelMatch = cleanTitle.match(COLOR_LABEL_SUFFIX_RE);
   if (labelMatch && labelMatch[1].trim()) {
     const rawBase = labelMatch[1].trim();
-    const rawVal = labelMatch[2].trim();
-    const colorLabel = /^\d+$/.test(rawVal)
-      ? `Color ${rawVal}`
-      : toTitleCase(rawVal);
     return {
       groupKey: rawBase.toLowerCase(),
       baseTitle: toTitleCase(rawBase),
-      colorLabel,
+      colorLabel: formatSuffixColorLabel(labelMatch[2]),
     };
   }
 
@@ -457,15 +494,29 @@ function sortColorIndex(label: string): number {
 }
 
 function mergeColorGroupedProducts(
-  entries: Array<{ product: Product; tags: string[] }>
+  entries: Array<{
+    product: Product;
+    tags: string[];
+    designGroup?: string;
+    categoryColorLabel?: string;
+    categoryColorHex?: string;
+  }>
 ): Product[] {
   const buckets = new Map<
     string,
-    Array<{ product: Product; tags: string[]; baseTitle: string; colorLabel: string | null }>
+    Array<{
+      product: Product;
+      tags: string[];
+      designGroup?: string;
+      categoryColorLabel?: string;
+      categoryColorHex?: string;
+      baseTitle: string;
+      colorLabel: string | null;
+    }>
   >();
 
   for (const entry of entries) {
-    const info = extractDesignGroup(entry.product.title, entry.tags);
+    const info = extractDesignGroup(entry.product.title, entry.tags, entry.designGroup);
     const bucketKey = `${entry.product.category}::${info.groupKey}`;
     const list = buckets.get(bucketKey) ?? [];
     list.push({
@@ -495,11 +546,12 @@ function mergeColorGroupedProducts(
     const primary = sorted[0].product;
     const colorOptions: ProductColorOption[] = sorted.map((item, idx) => {
       const label =
+        item.categoryColorLabel ||
         item.colorLabel ||
         (item.product.colorwayName !== "Studio Edition"
           ? item.product.colorwayName
           : `Edition ${idx + 1}`);
-      const swatch = deriveColorSwatch(label, idx, item.tags);
+      const swatch = deriveColorSwatch(label, idx, item.tags, item.categoryColorHex);
       return {
         name: label,
         handle: item.product.handle,
