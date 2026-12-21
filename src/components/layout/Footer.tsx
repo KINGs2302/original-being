@@ -62,6 +62,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/contact" className="hover:text-white">
+                  Contact Us
+                </Link>
+              </li>
+              <li>
                 <Link href="/size-guide" className="hover:text-white">
                   Size Guide
                 </Link>
@@ -76,11 +81,25 @@ export function Footer() {
 
           <div className="col-span-2 md:col-span-1">
             <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
-              Commerce
+              Policies
             </p>
-            <p className="mt-4 text-[#D6D3CD]">
-              Powered by Shopify Payments &amp; Global Fulfillment.
-            </p>
+            <ul className="mt-4 space-y-2.5 text-[#D6D3CD]">
+              <li>
+                <Link href="/privacy" className="hover:text-white">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-white">
+                  Terms &amp; Conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-policy" className="hover:text-white">
+                  Refund &amp; Cancellation
+                </Link>
+              </li>
+            </ul>
           </div>
         </div>
       </div>

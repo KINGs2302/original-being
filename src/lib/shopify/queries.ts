@@ -117,3 +117,35 @@ export const CART_CREATE_MUTATION = `
     }
   }
 `;
+
+export const GET_SHOP_POLICIES_QUERY = `
+  query GetShopPolicies {
+    shop {
+      name
+      privacyPolicy {
+        title
+        body
+        handle
+        url
+      }
+      termsOfService {
+        title
+        body
+        handle
+        url
+      }
+      refundPolicy {
+        title
+        body
+        handle
+        url
+      }
+      shippingPolicy {
+        title
+        body
+        handle
+        url
+      }
+    }
+  }
+`;

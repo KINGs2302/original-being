@@ -65,7 +65,7 @@ export default function AboutPage() {
               <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
                 Studio Inquiries
               </p>
-              <p className="mt-2 text-xs text-[#3A3A3A]">care@originalbeing.com</p>
+              <p className="mt-2 text-xs text-[#3A3A3A]">getoriginalbeing@gmail.com</p>
             </div>
           </aside>
         </div>

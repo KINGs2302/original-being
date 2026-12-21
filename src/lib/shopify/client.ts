@@ -1,6 +1,10 @@
 import { deriveColorSwatch, deriveStageGlowHex } from "./format";
 import { DROP_01_PRODUCTS } from "./mock";
-import { CART_CREATE_MUTATION, GET_DROP_01_PRODUCTS_QUERY } from "./queries";
+import {
+  CART_CREATE_MUTATION,
+  GET_DROP_01_PRODUCTS_QUERY,
+  GET_SHOP_POLICIES_QUERY,
+} from "./queries";
 import {
   Product,
   ProductCategory,
@@ -611,4 +615,62 @@ export async function getProductByHandle(handle: string): Promise<Product | unde
   return products.find(
     (p) => p.handle === handle || p.colorOptions?.some((c) => c.handle === handle)
   );
+}
+
+export interface ShopPolicy {
+  title: string;
+  body: string;
+  handle?: string;
+  url?: string;
+}
+
+export interface ShopPolicies {
+  shopName: string;
+  privacyPolicy: ShopPolicy | null;
+  termsOfService: ShopPolicy | null;
+  refundPolicy: ShopPolicy | null;
+  shippingPolicy: ShopPolicy | null;
+}
+
+interface ShopPoliciesResponse {
+  shop: {
+    name: string;
+    privacyPolicy: ShopPolicy | null;
+    termsOfService: ShopPolicy | null;
+    refundPolicy: ShopPolicy | null;
+    shippingPolicy: ShopPolicy | null;
+  };
+}
+
+export async function getShopPolicies(): Promise<ShopPolicies> {
+  if (!isShopifyConfigured()) {
+    return {
+      shopName: "Original Being",
+      privacyPolicy: null,
+      termsOfService: null,
+      refundPolicy: null,
+      shippingPolicy: null,
+    };
+  }
+
+  try {
+    const data = await shopifyFetch<ShopPoliciesResponse>({
+      query: GET_SHOP_POLICIES_QUERY,
+    });
+    return {
+      shopName: data.shop?.name || "Original Being",
+      privacyPolicy: data.shop?.privacyPolicy ?? null,
+      termsOfService: data.shop?.termsOfService ?? null,
+      refundPolicy: data.shop?.refundPolicy ?? null,
+      shippingPolicy: data.shop?.shippingPolicy ?? null,
+    };
+  } catch {
+    return {
+      shopName: "Original Being",
+      privacyPolicy: null,
+      termsOfService: null,
+      refundPolicy: null,
+      shippingPolicy: null,
+    };
+  }
 }

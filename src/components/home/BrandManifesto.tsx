@@ -35,11 +35,16 @@ export function BrandManifesto() {
         <div className="grid gap-10 md:grid-cols-12 md:items-end">
           <div className="md:col-span-7">
             <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
-              Philosophy · Materiality
+              Philosophy · In-House Design &amp; Manufacturing
             </p>
             <h2 className="font-serif-editorial mt-3 text-3xl leading-[1.08] tracking-[-0.01em] md:text-5xl">
-              Engineered for quiet permanence, cut in small-batch runs.
+              Every piece is designed and manufactured in-house for quiet permanence.
             </h2>
+            <p className="mt-4 max-w-xl text-xs leading-relaxed text-[#3A3A3A] md:text-sm">
+              From initial pattern drafting and custom fabric sourcing to cutting,
+              stitching, and finishing, all design and manufacturing happens in-house
+              in small-batch runs.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 md:col-span-5 md:justify-end">
             <Link
