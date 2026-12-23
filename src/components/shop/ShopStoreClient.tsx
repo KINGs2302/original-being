@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { LayoutGrid, Grid3x3, Search, SlidersHorizontal } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { ChevronLeft, ChevronRight, Heart, Plus, ShoppingBag } from "lucide-react";
 import { Product, ProductCategory } from "@/lib/shopify/types";
-import { ProductCard } from "@/components/product/ProductCard";
+import { formatPrice } from "@/lib/shopify/format";
+import { useCart } from "@/components/cart/CartContext";
 import { LiquidTabs } from "@/components/layout/LiquidTabs";
+import { GlassSegmented } from "@/components/layout/GlassSegmented";
 
 interface ShopStoreClientProps {
   products: Product[];
@@ -14,275 +18,448 @@ interface ShopStoreClientProps {
   subtitle?: string;
 }
 
-const PREFERRED_CATEGORY_ORDER = ["T-Shirts", "Hoodies", "Sweatshirts", "Jackets", "Shorts"];
+const EASE = [0.65, 0, 0.25, 1] as const;
 const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "4XL"];
+const VIEW_LABELS = ["Front", "Back", "On model", "Details"]; // follows Shopify image order
+const WISH_KEY = "ob-wishlist";
+const mod = (n: number, m: number) => ((n % m) + m) % m;
+const clean = (t: string) => t.replace(/spider[\s-]*man/gi, "Spider-Man").replace(/desing/gi, "Design");
 
-type SortOption = "featured" | "price-asc" | "price-desc";
+/* One backdrop per piece: [light background, deep accent] */
+const PALETTE: [string, string][] = [
+  ["#dde4c8", "#2f3a18"], ["#ecd6d3", "#4a201f"], ["#d3daf0", "#1b2750"], ["#e8dcc5", "#43331a"],
+  ["#cde1e6", "#153a44"], ["#e0d6ec", "#33214a"], ["#f1dac6", "#52290f"], ["#cfe5d7", "#163d29"],
+  ["#eee4bc", "#463c0c"], ["#d9dbe0", "#202430"], ["#efd3e0", "#4c1933"], ["#d6e0cf", "#25371f"],
+  ["#e6d3c8", "#3f261a"],
+];
+
+/* We never erase pixels in the browser (it damages white garments).
+   We only check whether the file already has a transparent background. */
+const alphaCache = new Map<string, boolean>();
+
+function checkTransparent(url: string, done: (clear: boolean) => void) {
+  const known = alphaCache.get(url);
+  if (known !== undefined) return done(known);
+  const finish = (clear: boolean) => { alphaCache.set(url, clear); done(clear); };
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onerror = () => finish(false);
+  img.onload = () => {
+    try {
+      const n = 48;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = n;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, n, n);
+      const d = ctx.getImageData(0, 0, n, n).data;
+      finish([0, n - 1, n * (n - 1), n * n - 1].filter((p) => d[p * 4 + 3] < 20).length >= 3);
+    } catch {
+      finish(false);
+    }
+  };
+  img.src = url;
+}
+
+function useTransparent(url: string) {
+  const [result, setResult] = useState<{ url: string; clear: boolean }>();
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    checkTransparent(url, (clear) => { if (live) setResult({ url, clear }); });
+    return () => { live = false; };
+  }, [url]);
+  return alphaCache.get(url) ?? (result?.url === url ? result.clear : undefined);
+}
+
+/* Name / tagline swap: old one dims out, new one rises in */
+function Swap({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.span
+        key={id}
+        className="block"
+        initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        exit={{ opacity: 0, y: -6, filter: "blur(4px)" }}
+        transition={{ duration: 0.22 }}
+      >
+        {children}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
+function Garment({ url, alt, view, zoom }: { url: string; alt: string; view: number; zoom: number }) {
+  const clear = useTransparent(url);
+  return (
+    <div className="h-full w-full [perspective:1200px]">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={view}
+          initial={{ rotateY: -70, opacity: 0 }}
+          animate={{ rotateY: 0, opacity: 1, scale: zoom }}
+          exit={{ rotateY: 70, opacity: 0 }}
+          transition={{ duration: 0.24, scale: { duration: 0.7, ease: EASE } }}
+          className="flex h-full w-full items-center justify-center"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={url}
+            alt={alt}
+            draggable={false}
+            className={`select-none ${
+              clear === undefined
+                ? "h-full w-full object-contain"
+                : clear
+                ? "h-full w-full object-contain [filter:drop-shadow(0_24px_28px_rgba(0,0,0,0.18))]"
+                : "max-h-full max-w-full rounded-[28px] shadow-[0_24px_50px_rgba(0,0,0,0.14)]"
+            }`}
+          />
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
 
 export function ShopStoreClient({
   products,
   initialCategory = "All",
   initialCollection = "ALL",
-  title = "Original Being Store",
-  subtitle = "Browse the full collection. Filter by silhouette, size, or fabric weight, and hover any piece to quick-add.",
+  title = "Wear it your way",
+  subtitle = "Designed and made in-house.",
 }: ShopStoreClientProps) {
-  const [category, setCategory] = useState<"All" | ProductCategory>(initialCategory);
-  const [collectionFilter, setCollectionFilter] = useState<string>(initialCollection);
-  const [sizeFilter, setSizeFilter] = useState<string>("ALL");
-  const [sortBy, setSortBy] = useState<SortOption>("featured");
-  const [query, setQuery] = useState("");
-  const [columns, setColumns] = useState<3 | 4>(3);
+  const { addItem, openCart, totalQuantity } = useCart();
+  const [category, setCategory] = useState<string>(initialCategory);
+  const [pos, setPos] = useState(0); // unbounded, so the carousel never wraps visibly
+  const [view, setView] = useState(0);
+  const [colorIdx, setColorIdx] = useState(0);
+  const [size, setSize] = useState("");
+  const [hint, setHint] = useState("");
+  const [wish, setWish] = useState<string[]>([]);
+  const [narrow, setNarrow] = useState(false);
 
-  const categories = useMemo(() => {
-    const seen = new Set<string>();
+  useEffect(() => {
+    try { setWish(JSON.parse(localStorage.getItem(WISH_KEY) || "[]")); } catch {}
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const inCollection = useMemo(
+    () => products.filter((p) =>
+      initialCollection === "ALL" || p.collections?.some((c) => c.handle === initialCollection)),
+    [products, initialCollection]
+  );
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(inCollection.map((p) => p.category).filter(Boolean)))],
+    [inCollection]
+  );
+  const list = useMemo(
+    () => inCollection.filter((p) => category === "All" || p.category === category),
+    [inCollection, category]
+  );
+
+  useEffect(() => {
     products.forEach((p) => {
-      if (p.category?.trim()) seen.add(p.category.trim());
+      const url = p.colorOptions?.[0]?.image || p.images[0];
+      if (!url) return;
+      new Image().src = url;
+      checkTransparent(url, () => {});
     });
-    const sorted = Array.from(seen).sort((a, b) => {
-      const ia = PREFERRED_CATEGORY_ORDER.indexOf(a);
-      const ib = PREFERRED_CATEGORY_ORDER.indexOf(b);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return a.localeCompare(b);
-    });
-    return ["All", ...sorted];
   }, [products]);
 
-  const collections = useMemo(() => {
-    const map = new Map<string, string>();
-    products.forEach((p) => {
-      p.collections?.forEach((c) => {
-        if (c.handle && !map.has(c.handle)) map.set(c.handle, c.title || c.handle);
-      });
+  const total = list.length;
+  const index = total ? mod(pos, total) : 0;
+  const active = total ? list[index] : undefined;
+  const color = active?.colorOptions?.[colorIdx];
+  const images = (color?.images?.length ? color.images : active?.images) ?? [];
+  const front = color?.image || images[0];
+
+  const resetChoices = () => { setView(0); setColorIdx(0); setSize(""); setHint(""); };
+  const go = (step: number) => {
+    if (total < 2 || !step) return;
+    setPos((p) => p + step);
+    resetChoices();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select")) return;
+      if (e.key === "ArrowRight") go(1);
+      if (e.key === "ArrowLeft") go(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const variants = (color?.variants?.length ? color.variants : active?.variants) ?? [];
+  const sizes = Array.from(new Set(variants.map((v) => v.size).filter(Boolean))).sort(
+    (a, b) => SIZE_ORDER.indexOf(String(a)) - SIZE_ORDER.indexOf(String(b))
+  );
+  const soldOut = !variants.some((v) => v.availableForSale);
+  // Position in the full catalogue, so neighbours always get different backdrops
+  const paletteIndex = active ? Math.max(0, products.findIndex((p) => p.id === active.id)) + colorIdx * 5 : 0;
+  const [tint, deep] = PALETTE[mod(paletteIndex, PALETTE.length)];
+  const colorName = color?.name || active?.colorwayName || "";
+
+  const addToBag = () => {
+    if (!active) return;
+    if (sizes.length > 1 && !size) return setHint("Select a size first");
+    const v = variants.find((x) => (!size || x.size === size) && x.availableForSale);
+    if (!v) return setHint("That size is sold out");
+    addItem({
+      variantId: v.id,
+      productId: active.id,
+      handle: color?.handle || active.handle,
+      title: clean(active.title),
+      colorwayName: colorName,
+      size: v.size,
+      price: v.price,
+      currency: active.currency,
+      image: front,
     });
-    return Array.from(map.entries()).map(([handle, label]) => ({ handle, label }));
-  }, [products]);
+  };
 
-  const sizes = useMemo(() => {
-    const seen = new Set<string>();
-    products.forEach((p) => {
-      p.variants.forEach((v) => {
-        if (v.size?.trim()) seen.add(v.size.trim());
-      });
-    });
-    const sorted = Array.from(seen).sort((a, b) => {
-      const ia = SIZE_ORDER.indexOf(a.toUpperCase());
-      const ib = SIZE_ORDER.indexOf(b.toUpperCase());
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return a.localeCompare(b);
-    });
-    return ["ALL", ...sorted];
-  }, [products]);
+  const toggleWish = (id: string) => {
+    const next = wish.includes(id) ? wish.filter((x) => x !== id) : [...wish, id];
+    setWish(next);
+    try { localStorage.setItem(WISH_KEY, JSON.stringify(next)); } catch {}
+  };
 
-  const filtered = useMemo(() => {
-    let list = [...products];
-
-    if (collectionFilter !== "ALL") {
-      list = list.filter((p) =>
-        p.collections?.some((c) => c.handle === collectionFilter)
-      );
-    }
-
-    if (category !== "All") {
-      list = list.filter((p) => p.category === category);
-    }
-
-    if (sizeFilter !== "ALL") {
-      list = list.filter(
-        (p) =>
-          p.variants.some((v) => v.size === sizeFilter && v.availableForSale) ||
-          p.colorOptions?.some((c) =>
-            c.variants.some((v) => v.size === sizeFilter && v.availableForSale)
-          )
-      );
-    }
-
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      list = list.filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.colorwayName.toLowerCase().includes(q) ||
-          p.gsmSpec.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          p.colorOptions?.some((c) => c.name.toLowerCase().includes(q)) ||
-          p.collections?.some((c) => c.title.toLowerCase().includes(q))
-      );
-    }
-
-    if (sortBy === "price-asc") {
-      list.sort((a, b) => a.price - b.price);
-    } else if (sortBy === "price-desc") {
-      list.sort((a, b) => b.price - a.price);
-    }
-
-    return list;
-  }, [products, collectionFilter, category, sizeFilter, sortBy, query]);
+  // Each piece keeps its DOM position while visible, so both directions animate the same way
+  const offsets = total > 1
+    ? [0, 1, 2, 3, 4].map((slot) => mod(slot - pos + 2, 5) - 2)
+    : total ? [0] : [];
+  const spread = narrow ? 52 : 33;
+  const views = VIEW_LABELS.map((label, i) => ({ label, i })).filter(
+    ({ i }) => i === 0 || i === 3 || i < images.length
+  );
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] pt-[68px] text-[#141414]">
-      {/* Store Editorial Header */}
-      <section className="border-b border-[#D6D3CD] bg-[#EBE6E1]/50 px-5 py-14 md:px-10 lg:px-14">
-        <div className="mx-auto max-w-7xl">
-          <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
-            Original Being · Shopping Store
-          </p>
-          <div className="mt-3 flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <div>
-              <h1 className="font-serif-editorial text-4xl tracking-[-0.01em] md:text-5xl">
-                {title}
-              </h1>
-              <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#3A3A3A]">
-                {subtitle}
-              </p>
-            </div>
-            <p className="font-mono-spec text-[11px] uppercase tracking-[0.16em] text-[#7A7A7A]">
-              Showing {filtered.length} of {products.length} Pieces
-            </p>
-          </div>
-        </div>
-      </section>
+    <MotionConfig reducedMotion="user">
+      <style>{`
+        .ob-store{--ink:#161712;--glass:rgba(255,255,255,.38);--lip:rgba(255,255,255,.75);
+          color:var(--ink);background-color:var(--tint);transition:background-color .8s ease}
+        :root[data-theme="dark"] .ob-store{background-color:color-mix(in srgb,var(--deep) 45%,#0e0f0d);--ink:#f3f2ec;--glass:rgba(255,255,255,.07);--lip:rgba(255,255,255,.18)}
+        .ob-glass{background:var(--glass);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
+          border:1px solid var(--lip);box-shadow:inset 0 1px 0 var(--lip),0 12px 36px rgba(20,20,15,.09)}
+        .ob-solid{background-color:var(--deep);color:#faf9f6;transition:background-color .8s ease,transform .15s ease}
+        :root[data-theme="dark"] .ob-solid{background-color:var(--tint);color:var(--deep)}
+        .ob-muted{color:color-mix(in srgb,var(--ink) 58%,transparent)}
+        .ob-line{border-color:color-mix(in srgb,var(--ink) 11%,transparent)}
+      `}</style>
 
-      {/* Filter & Control Toolbar */}
-      <section className="liquid-glass-sheet sticky top-[68px] z-30 border-b border-[#D6D3CD]/70 px-4 py-3 sm:top-[78px] sm:px-5 sm:py-3.5 md:px-10 lg:px-14">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2.5 sm:gap-3">
-          {/* Row 1: Dynamic Category Tabs (scrolls cleanly without wrapping or flickering) */}
-          <div className="flex w-full items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div
+        style={{ "--tint": tint, "--deep": deep } as React.CSSProperties}
+        className="ob-store flex min-h-[100svh] flex-col overflow-hidden px-4 pt-[76px] md:px-10"
+      >
+        {/* Category bar */}
+        <div className="ob-line flex items-center justify-between gap-3 border-b py-3">
+          <div className="min-w-0 overflow-x-auto [scrollbar-width:none]">
             <LiquidTabs
-              className="w-fit min-w-0 shrink-0"
-              items={categories.map((cat) => {
-                const count =
-                  cat === "All"
-                    ? products.length
-                    : products.filter((p) => p.category === cat).length;
-                return { id: cat, label: `${cat} (${count})` };
-              })}
+              compact
+              className="w-max"
+              items={categories.map((c) => ({ id: c, label: c }))}
               activeIndex={Math.max(0, categories.indexOf(category))}
-              onSelect={(item) => setCategory(item.id)}
+              onSelect={(item) => { setCategory(item.id); setPos(0); resetChoices(); }}
             />
           </div>
-
-          {/* Row 2: Search, Collection, Size, Sort & Grid Density */}
-          <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-              {/* Search */}
-              <div className="liquid-nav-track liquid-focus-ring min-w-[140px] flex-1 px-3 py-1.5 sm:flex-none">
-                <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[#7A7A7A]" />
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Filter designs..."
-                  className="w-full bg-transparent text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:outline-none sm:w-40"
-                />
-              </div>
-
-              {/* Dynamic Collection Selector (shown only when Shopify collections exist) */}
-              {collections.length > 0 && (
-                <select
-                  aria-label="Filter by collection"
-                  value={collectionFilter}
-                  onChange={(e) => setCollectionFilter(e.target.value)}
-                  className="liquid-nav-track liquid-focus-ring min-h-[34px] shrink-0 cursor-pointer px-3 py-1.5 font-mono-spec text-[10px] uppercase tracking-wider text-[#141414] focus:outline-none sm:px-3.5"
-                >
-                  <option value="ALL">Collection: All</option>
-                  {collections.map((col) => (
-                    <option key={col.handle} value={col.handle}>
-                      {col.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {/* Dynamic Size Filter with Liquid Lens */}
-              <div className="flex w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto sm:max-w-full">
-                <SlidersHorizontal className="h-3 w-3 shrink-0 text-[#7A7A7A]" />
-                <LiquidTabs
-                  compact
-                  className="shrink-0"
-                  items={sizes.map((sz) => ({ id: sz, label: sz }))}
-                  activeIndex={Math.max(0, sizes.indexOf(sizeFilter))}
-                  onSelect={(item) => setSizeFilter(item.id)}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-2.5 sm:justify-end">
-              {/* Sort */}
-              <select
-                aria-label="Sort products"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="liquid-nav-track liquid-focus-ring min-h-[34px] shrink-0 cursor-pointer px-3 py-1.5 font-mono-spec text-[10px] uppercase tracking-wider text-[#141414] focus:outline-none sm:px-3.5"
-              >
-                <option value="featured">Sort: Featured</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-              </select>
-
-              {/* Grid Toggle with Liquid Lens */}
-              <div className="hidden lg:block">
-                <LiquidTabs
-                  compact
-                  items={[
-                    {
-                      id: "3",
-                      label: <Grid3x3 className="h-3.5 w-3.5" />,
-                    },
-                    {
-                      id: "4",
-                      label: <LayoutGrid className="h-3.5 w-3.5" />,
-                    },
-                  ]}
-                  activeIndex={columns === 3 ? 0 : 1}
-                  onSelect={(item) => setColumns(item.id === "3" ? 3 : 4)}
-                />
-              </div>
-            </div>
-          </div>
+          <button type="button" onClick={openCart} className="ob-glass flex shrink-0 items-center gap-3 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-wider">
+            <Heart className="h-3.5 w-3.5" /> {wish.length}
+            <span className="ob-line border-l pl-3">Bag {totalQuantity}</span>
+          </button>
         </div>
-      </section>
 
-      {/* Product Grid */}
-      <section className="px-4 py-8 sm:px-5 sm:py-12 md:px-10 lg:px-14">
-        <div className="mx-auto max-w-7xl">
-          {filtered.length === 0 ? (
-            <div className="rounded-3xl border border-[#D6D3CD] bg-[#F2F0EB]/60 py-20 text-center">
-              <p className="font-serif-editorial text-2xl text-[#141414]">
-                No matching pieces found.
-              </p>
-              <p className="mt-2 text-xs text-[#7A7A7A]">
-                Try clearing your size or keyword filter to view all designs.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategory("All");
-                  setCollectionFilter("ALL");
-                  setSizeFilter("ALL");
-                  setQuery("");
+        {!active ? (
+          <p className="py-24 text-center text-sm">No products here yet. Pick another category.</p>
+        ) : (
+          <>
+            {/* Stage */}
+            <section className="relative flex min-h-[400px] flex-1 flex-col">
+              <header className="pointer-events-none relative z-20 pt-4 md:absolute">
+                <p className="text-[10px] font-semibold uppercase tracking-wider">{subtitle}</p>
+                <h1 className="mt-1.5 max-w-[240px] text-2xl font-bold uppercase leading-[0.95] tracking-tight md:text-3xl">{title}</h1>
+              </header>
+
+              <motion.div
+                onPanEnd={(_, info) => {
+                  if (info.offset.x < -50) go(1);
+                  if (info.offset.x > 50) go(-1);
                 }}
-                className="mt-6 rounded-full bg-[#141414] px-6 py-3 text-[11px] uppercase tracking-[0.16em] text-[#FAF9F6] transition-transform active:scale-[0.98]"
+                className="relative min-h-[320px] flex-1 cursor-grab touch-pan-y active:cursor-grabbing"
               >
-                Reset Filters
-              </button>
-            </div>
-          ) : (
-            <div
-              className={`grid grid-cols-2 gap-x-3 gap-y-10 md:gap-x-6 md:gap-y-14 ${
-                columns === 4 ? "md:grid-cols-3 lg:grid-cols-4" : "md:grid-cols-3"
-              }`}
-            >
-              {filtered.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={category}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="absolute inset-0"
+                  >
+{offsets.map((o) => {
+                        const p = list[mod(pos + o, total)];
+                        const isCenter = o === 0;
+                        const otherImages = p.colorOptions?.[0]?.images;
+                        const url = isCenter
+                          ? (view === 0 ? front : images[view] ?? front)
+                          : p.colorOptions?.[0]?.image || otherImages?.[0] || p.images[0];
+                        return (
+                          <motion.div
+                            key={pos + o}
+                            initial={{ x: `${o * spread}%`, opacity: 0, scale: 0.6 }}
+                            animate={{
+                              x: `${o * spread}%`,
+                              scale: isCenter ? 1 : 0.64,
+                              opacity: isCenter ? 1 : Math.abs(o) === 1 && view !== 3 ? 0.5 : 0,
+                            }}
+                            transition={{ duration: 0.7, ease: EASE, opacity: { duration: 0.3 } }}
+                            style={{ zIndex: isCenter ? 2 : 1 }}
+                            className="pointer-events-none absolute inset-0 flex items-center justify-center py-3"
+                          >
+                            <div
+                              onClick={() => go(o)}
+                              className={`relative aspect-[4/5] h-full max-w-[72%] md:max-w-[40%] ${Math.abs(o) < 2 ? "pointer-events-auto" : ""}`}
+                            >
+                              <Garment
+                                url={url}
+                                alt={isCenter ? p.title : ""}
+                                view={isCenter ? view : 0}
+                                zoom={isCenter && view === 3 ? (images[3] ? 1.2 : 2.2) : 1}
+                              />
+                            </div>
+                          </motion.div>
+                        );
+                      })}
+                  </motion.div>
+                </AnimatePresence>
+
+                <button
+                  type="button"
+                  onClick={() => toggleWish(active.id)}
+                  aria-label={wish.includes(active.id) ? "Remove from saved" : "Save this piece"}
+                  aria-pressed={wish.includes(active.id)}
+                  className="ob-glass absolute right-1 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full active:scale-90 md:right-[24%]"
+                >
+                  <Heart className={`h-4 w-4 ${wish.includes(active.id) ? "fill-current" : ""}`} />
+                </button>
+              </motion.div>
+
+              {[[active.gsmSpec, "-left-7"], [colorName, "-right-7"]].map(([text, side]) => (
+                <p key={side} className={`ob-muted pointer-events-none absolute top-1/2 hidden text-[9px] uppercase tracking-[0.25em] [writing-mode:vertical-rl] md:block ${side}`}>
+                  {text}
+                </p>
               ))}
+
+              <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 pb-3">
+                <LiquidTabs
+                  compact
+                  className="w-max"
+                  items={views.map((v) => ({ id: String(v.i), label: v.label }))}
+                  activeIndex={Math.max(0, views.findIndex((v) => v.i === view))}
+                  onSelect={(item) => setView(Number(item.id))}
+                />
+                <p className="ob-muted absolute left-1/2 hidden -translate-x-1/2 text-[9px] uppercase tracking-[0.2em] lg:block">
+                  — Drag to explore —
+                </p>
+                <Link href={`/products/${color?.handle || active.handle}`} className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider">
+                  Explore the details <Plus className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </section>
+
+            {/* Info panel */}
+            <section className="ob-glass grid gap-5 rounded-3xl p-5 md:grid-cols-3 md:items-center md:px-7">
+              <div>
+                <p className="ob-muted text-[9px] uppercase tracking-[0.2em]">Original Being / {String(index + 1).padStart(3, "0")}</p>
+                <h2 className="mt-1 text-2xl font-bold uppercase leading-none tracking-tight md:text-4xl">
+                  <Swap id={active.id}>{clean(active.title)}</Swap>
+                </h2>
+                <p className="ob-muted mt-2 line-clamp-1 text-xs">
+                  <Swap id={active.id}>{active.story}</Swap>
+                </p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="truncate text-[10px] uppercase tracking-wider">
+                    Colour <span className="ob-muted">/ {colorName}</span>
+                  </p>
+                  {(active.colorOptions?.length ?? 0) > 1 && (
+                    <div className="flex flex-wrap gap-2.5 p-1">
+                      {active.colorOptions!.map((c, i) => (
+                        <button
+                          key={`${c.handle}-${c.name}`}
+                          type="button"
+                          title={c.name}
+                          aria-label={c.name}
+                          aria-pressed={i === colorIdx}
+                          onClick={() => { setColorIdx(i); setView(0); setSize(""); setHint(""); }}
+                          style={{ background: c.gradient }}
+                          className={`h-4 w-4 rounded-full border border-black/15 transition-transform ${i === colorIdx ? "scale-110 ring-1 ring-current ring-offset-2 ring-offset-transparent" : ""}`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="mt-2 flex items-center justify-between text-[10px] uppercase tracking-wider">
+                  <span>Select size</span>
+                  <Link href="/size-guide" className="ob-muted underline underline-offset-2">Size guide</Link>
+                </div>
+                <GlassSegmented
+                  key={`${active.id}-${colorIdx}`}
+                  label="Size"
+                  className="mt-2"
+                  options={sizes.map((s) => ({
+                    id: String(s),
+                    label: s,
+                    disabled: !variants.some((v) => v.size === s && v.availableForSale),
+                  }))}
+                  value={size}
+                  onChange={(s) => { setSize(s); setHint(""); }}
+                />
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-end justify-between gap-3">
+                  <p className="text-2xl"><Swap id={`${active.id}-price`}>{formatPrice(active.price, active.currency)}</Swap></p>
+                  <p role="status" className="text-[11px] font-medium">{hint}</p>
+                </div>
+                <button type="button" onClick={addToBag} disabled={soldOut} className="ob-solid flex w-full items-center justify-between rounded-full px-6 py-4 text-[11px] font-semibold uppercase tracking-wider active:scale-[0.98] disabled:opacity-50">
+                  {soldOut ? "Sold out" : "Add to bag"} <ShoppingBag className="h-4 w-4" />
+                </button>
+              </div>
+            </section>
+
+            {/* Progress + arrows */}
+            <div className="flex items-center justify-between gap-4 py-3">
+              <p className="ob-muted hidden w-40 text-[9px] uppercase tracking-[0.2em] md:block">{active.category}</p>
+              <div className="flex min-w-0 flex-1 items-center justify-center gap-2 text-[10px]">
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <div className="flex w-full max-w-[220px] gap-1">
+                  {list.map((p, i) => (
+                    <button key={p.id} type="button" aria-label={p.title} onClick={() => go(i - index)} className="relative h-5 min-w-0 flex-1">
+                      <span className="absolute inset-x-0 top-1/2 h-px bg-current opacity-20" />
+                      {i === index && <motion.span layoutId="ob-progress" className="absolute inset-x-0 top-[9px] h-0.5 bg-current" />}
+                    </button>
+                  ))}
+                </div>
+                <span className="ob-muted">{String(total).padStart(2, "0")}</span>
+              </div>
+              <div className="flex w-auto justify-end gap-2 md:w-40">
+                <button type="button" aria-label="Previous product" onClick={() => go(-1)} className="ob-glass rounded-xl p-2.5 active:scale-90">
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button type="button" aria-label="Next product" onClick={() => go(1)} className="ob-glass rounded-xl p-2.5 active:scale-90">
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-      </section>
-    </div>
+          </>
+        )}
+      </div>
+    </MotionConfig>
   );
 }
