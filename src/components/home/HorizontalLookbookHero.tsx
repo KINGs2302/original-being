@@ -7,6 +7,7 @@ import {
   AnimatePresence,
   MotionValue,
   motion,
+  transform,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -49,6 +50,10 @@ const REFERENCE_HEIGHT = 900;
 
 const LOOKBOOK_PHOTO_CLASS =
   "ob-lookbook-photo h-full w-full rounded-[22px] object-cover object-top";
+
+/** Panel-space size of the largest photo frame, and the centre of each spotlight frame */
+const TALLEST_PHOTO = { width: 430, height: 702, bottom: 45 };
+const SPOTLIGHT_CENTERS = [315, 1185, 2155, 2155];
 
 const FALLBACK_IMAGE = "/images/brand/original-being-logo.jpg";
 
@@ -132,6 +137,7 @@ function LookbookPhotoSlot({
   product,
   x,
   style,
+  staticX,
   compact = false,
   priorityAlt = false,
   prefersReducedMotion,
@@ -143,6 +149,7 @@ function LookbookPhotoSlot({
   product: Product;
   x: MotionValue<string>;
   style: React.CSSProperties;
+  staticX?: string;
   compact?: boolean;
   priorityAlt?: boolean;
   prefersReducedMotion: boolean;
@@ -161,7 +168,7 @@ function LookbookPhotoSlot({
 
   return (
     <motion.div
-      style={prefersReducedMotion ? style : { ...style, x }}
+      style={prefersReducedMotion ? { ...style, x: staticX } : { ...style, x }}
       className="pointer-events-auto absolute will-change-transform"
     >
       <Link
@@ -247,15 +254,28 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
     };
   }, []);
 
-  const isCompactLayout = viewport.width < 1024;
+  // Phones and portrait tablets get their own framing; landscape screens keep the 1440x900 runway
+  const isCompactLayout =
+    viewport.width < 1024 || viewport.height > viewport.width;
+  const isSideBySide = isCompactLayout && viewport.width > viewport.height * 1.2;
+  // Compact: one garment fills the screen, sized from the space between navbar and bottom controls
+  const floorY = viewport.height - (isSideBySide ? 68 : 80);
+  const headroom = isSideBySide ? 72 : viewport.width < 640 ? 112 : 124;
   const panelScale = isCompactLayout
-    ? Math.min(viewport.width / 1340, (viewport.height * 0.44) / REFERENCE_HEIGHT)
+    ? Math.min(
+        (floorY - headroom) / TALLEST_PHOTO.height,
+        (viewport.width * (isSideBySide ? 0.46 : 0.92)) / TALLEST_PHOTO.width
+      )
     : Math.min(
         viewport.width / REFERENCE_WIDTH,
         viewport.height / REFERENCE_HEIGHT,
         1.15
       );
-  const scaledPanelHeight = REFERENCE_HEIGHT * panelScale;
+  // Panel offsets that centre the spotlight photo (slots 0, 2, 4) on each beat
+  const focusX = viewport.width * (isSideBySide ? 0.31 : 0.5);
+  const compactStops = SPOTLIGHT_CENTERS.map(
+    (center) => `${Math.round(focusX / panelScale - center)}px`
+  );
 
   // Five photo frames, one design each
   const slotProducts = Array.from(
@@ -316,6 +336,9 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
     scrollYProgress,
     [0, 0.3, 0.55, 0.74, 1],
     ["0px", "-400px", "-1570px", "-1840px", "-1840px"]
+  );
+  const compactX = useTransform(scrollYProgress, (v) =>
+    transform(v, [0, 0.3, 0.55, 1], compactStops)
   );
   const ghostX = useTransform(
     scrollYProgress,
@@ -461,13 +484,19 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
   const previewProduct =
     previewSlotIndex !== null ? slotProducts[previewSlotIndex] : null;
 
-  // Keep cards crisp & non-overlapping below the scaled runway panel on mobile/tablet
-  const compactPanelTop = viewport.width < 640 ? 96 : 108;
-  const compactCardTop = Math.round(compactPanelTop + scaledPanelHeight + 12);
-  const compactCardMaxHeight = Math.max(
-    180,
-    Math.round(viewport.height - compactCardTop - 76)
-  );
+  // Compact cards sit as bottom sheets over the garment (beside it in landscape)
+  const compactCardStyle = isCompactLayout
+    ? {
+        maxHeight: `${Math.round(
+          viewport.height * (isSideBySide ? 0.64 : 0.44)
+        )}px`,
+      }
+    : undefined;
+  const cardPosition = !isCompactLayout
+    ? "inset-x-auto top-1/2 left-[56vw] -translate-y-1/2"
+    : isSideBySide
+      ? "right-4 left-[52%] top-[calc(50%+8px)] mx-auto max-w-[360px] -translate-y-1/2"
+      : "inset-x-4 bottom-[72px] mx-auto max-w-[360px] sm:bottom-[88px] sm:max-w-[440px]";
 
   return (
     <div
@@ -520,12 +549,17 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
           style={{
             width: REFERENCE_WIDTH,
             height: REFERENCE_HEIGHT,
-            left: "50%",
-            top: isCompactLayout ? `${compactPanelTop}px` : "50%",
+            left: isCompactLayout ? 0 : "50%",
+            top: isCompactLayout
+              ? `${Math.round(
+                  floorY -
+                    (REFERENCE_HEIGHT - TALLEST_PHOTO.bottom) * panelScale
+                )}px`
+              : "50%",
             transform: isCompactLayout
-              ? `translateX(-50%) scale(${panelScale})`
+              ? `scale(${panelScale})`
               : `translate(-50%, -50%) scale(${panelScale})`,
-            transformOrigin: isCompactLayout ? "top center" : "center center",
+            transformOrigin: isCompactLayout ? "top left" : "center center",
           }}
           className="pointer-events-none absolute z-20"
         >
@@ -536,7 +570,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 key={`bg-${slot.slotIndex}`}
                 slotIndex={slot.slotIndex}
                 product={slotProducts[slot.slotIndex]}
-                x={slot.x}
+                x={isCompactLayout ? compactX : slot.x}
+                staticX={isCompactLayout ? compactStops[activeBeat] : undefined}
                 style={slot.style}
                 compact={slot.compact}
                 prefersReducedMotion={prefersReducedMotion}
@@ -569,7 +604,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 key={`fg-${slot.slotIndex}`}
                 slotIndex={slot.slotIndex}
                 product={slotProducts[slot.slotIndex]}
-                x={slot.x}
+                x={isCompactLayout ? compactX : slot.x}
+                staticX={isCompactLayout ? compactStops[activeBeat] : undefined}
                 style={slot.style}
                 priorityAlt={slot.priorityAlt}
                 prefersReducedMotion={prefersReducedMotion}
@@ -585,10 +621,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
         <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
           {/* Touch-device subtle guidance on Beat 1 before any photo is tapped */}
           {!canHover && isCompactLayout && activeBeat === 0 && !previewProduct && (
-            <div
-              style={{ top: `${compactCardTop}px` }}
-              className="absolute inset-x-4 flex justify-center"
-            >
+            <div className="absolute inset-x-4 bottom-[72px] flex justify-center sm:bottom-[88px]">
               <div className="liquid-glass rounded-full px-4 py-2 text-center">
                 <span className="font-mono-spec text-[9px] uppercase tracking-[0.18em]">
                   Tap any garment to preview · Scroll to explore
@@ -604,19 +637,14 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 ? { opacity: activeBeat === 1 ? 1 : 0 }
                 : { x: detailsX, opacity: detailsOpacity }
             }
-            className={`absolute inset-x-4 mx-auto max-w-[360px] lg:inset-x-auto lg:top-1/2 lg:left-[56vw] lg:mx-0 lg:max-w-[300px] lg:-translate-y-1/2 ${
+            className={`absolute ${cardPosition} ${
+              isCompactLayout ? "" : "max-w-[300px]"
+            } ${
               activeBeat === 1 ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >
             <div
-              style={
-                isCompactLayout
-                  ? {
-                      marginTop: `${compactCardTop}px`,
-                      maxHeight: `${compactCardMaxHeight}px`,
-                    }
-                  : undefined
-              }
+              style={compactCardStyle}
               className="liquid-glass-card overflow-y-auto rounded-3xl p-4 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:p-6"
             >
               <div className="flex items-center gap-2">
@@ -644,19 +672,14 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 ? { opacity: activeBeat === 2 ? 1 : 0 }
                 : { x: journeyX, opacity: journeyOpacity }
             }
-            className={`absolute inset-x-4 mx-auto max-w-[360px] lg:inset-x-auto lg:top-1/2 lg:left-[56vw] lg:mx-0 lg:max-w-[310px] lg:-translate-y-1/2 ${
+            className={`absolute ${cardPosition} ${
+              isCompactLayout ? "" : "max-w-[310px]"
+            } ${
               activeBeat === 2 ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >
             <div
-              style={
-                isCompactLayout
-                  ? {
-                      marginTop: `${compactCardTop}px`,
-                      maxHeight: `${compactCardMaxHeight}px`,
-                    }
-                  : undefined
-              }
+              style={compactCardStyle}
               className="liquid-glass-card overflow-y-auto rounded-3xl p-4 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:p-6"
             >
               <div className="flex items-center gap-2">
@@ -693,19 +716,20 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 ? { opacity: activeBeat === 3 ? 1 : 0 }
                 : { x: offerX, opacity: offerOpacity }
             }
-            className="pointer-events-none absolute inset-0 flex justify-center px-4 lg:items-center lg:pl-[54vw] lg:pr-[3vw]"
+            className={`pointer-events-none absolute inset-0 flex justify-center px-4 ${
+              !isCompactLayout
+                ? "items-center pl-[54vw] pr-[3vw]"
+                : isSideBySide
+                  ? "items-center pl-[52%]"
+                  : "items-end pb-[72px] sm:pb-[88px]"
+            }`}
           >
             <div
-              style={
+              style={compactCardStyle}
+              className={`flex h-fit flex-col items-center text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
                 isCompactLayout
-                  ? {
-                      marginTop: `${compactCardTop}px`,
-                      maxHeight: `${compactCardMaxHeight}px`,
-                    }
-                  : undefined
-              }
-              className={`flex h-fit max-w-[360px] flex-col items-center overflow-y-auto text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:max-w-[380px] lg:overflow-visible ${
-                isCompactLayout ? "liquid-glass-card rounded-3xl p-5" : ""
+                  ? "liquid-glass-card max-w-[360px] overflow-y-auto rounded-3xl p-5 sm:max-w-[440px]"
+                  : "max-w-[380px]"
               } ${
                 activeBeat === 3 ? "pointer-events-auto" : "pointer-events-none"
               }`}
@@ -714,8 +738,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 <motion.p
                   style={prefersReducedMotion ? undefined : { y: offerMaskY }}
                   className={`font-mono-spec text-[9px] uppercase tracking-[0.22em] sm:text-[10px] ${
-                    isDarkStage
-                      ? "text-ink/70 lg:text-[#FAF9F6]/70"
+                    isDarkStage && !isCompactLayout
+                      ? "text-[#FAF9F6]/70"
                       : "text-muted"
                   }`}
                 >
@@ -731,8 +755,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                       : { y: offerMaskY, rotate: offerRotate }
                   }
                   className={`text-[26px] leading-tight font-semibold uppercase tracking-[0.06em] sm:text-[34px] lg:text-[52px] ${
-                    isDarkStage
-                      ? "text-ink lg:text-[#FAF9F6]"
+                    isDarkStage && !isCompactLayout
+                      ? "text-[#FAF9F6]"
                       : "text-ink"
                   }`}
                 >
@@ -744,8 +768,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 <motion.p
                   style={prefersReducedMotion ? undefined : { y: offerMaskY }}
                   className={`text-[11.5px] leading-[1.6] sm:text-[13px] sm:leading-[1.65] ${
-                    isDarkStage
-                      ? "text-body lg:text-[#FAF9F6]/80"
+                    isDarkStage && !isCompactLayout
+                      ? "text-[#FAF9F6]/80"
                       : "text-body"
                   }`}
                 >
@@ -766,8 +790,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                   <Link
                     href="/shop"
                     className={`ob-cta-primary inline-flex h-[42px] items-center justify-center rounded-full px-7 text-[10px] font-semibold uppercase tracking-[0.2em] shadow-[0_10px_28px_rgba(20,20,20,0.18)] transition-all hover:-translate-y-0.5 active:scale-[0.97] sm:h-[48px] sm:px-9 sm:text-[11px] ${
-                      isDarkStage
-                        ? "bg-ink text-canvas lg:bg-[#FAF9F6] lg:text-[#141414] lg:hover:bg-white"
+                      isDarkStage && !isCompactLayout
+                        ? "bg-[#FAF9F6] text-[#141414] hover:bg-white"
                         : "bg-ink text-canvas hover:opacity-90"
                     }`}
                   >

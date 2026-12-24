@@ -75,7 +75,7 @@ export function Navbar({ products }: NavbarProps) {
           </Link>
 
           {/* Center: Desktop Navigation with iOS 26 Liquid Lens */}
-          <nav aria-label="Primary navigation" className="hidden md:block">
+          <nav aria-label="Primary navigation" className="hidden lg:block">
             <LiquidTabs
               items={NAV_ITEMS}
               activeIndex={NAV_ITEMS.findIndex((item) =>
@@ -116,7 +116,7 @@ export function Navbar({ products }: NavbarProps) {
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              className="liquid-glass liquid-glass-interactive flex h-9 w-9 items-center justify-center rounded-full text-ink active:scale-[0.96] md:hidden"
+              className="liquid-glass liquid-glass-interactive flex h-9 w-9 items-center justify-center rounded-full text-ink active:scale-[0.96] lg:hidden"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4 stroke-[1.5]" />
@@ -136,7 +136,7 @@ export function Navbar({ products }: NavbarProps) {
               exit={{ y: -16, opacity: 0, scaleY: 0.95 }}
               transition={{ type: "spring", stiffness: 270, damping: 28 }}
               style={{ transformOrigin: "top" }}
-              className="liquid-sheet-backdrop liquid-sheet-lip mt-2.5 rounded-3xl p-4 md:hidden"
+              className="liquid-sheet-backdrop liquid-sheet-lip mt-2.5 rounded-3xl p-4 lg:hidden"
             >
               <nav
                 onClick={(e) => {
