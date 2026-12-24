@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 export const revalidate = 60;
 
 export const metadata = {
+  alternates: { canonical: "/shop" },
   title: "Store — ORIGINAL BEING",
   description:
     "Explore the Original Being collection: heavyweight tees, French terry hoodies, and tailored outerwear.",
@@ -33,6 +34,7 @@ export default async function ShopPage({
   return (
     <main>
       <ShopStoreClient
+        key={`${initialCategory}-${matchedCollection ?? "ALL"}`}
         products={products}
         initialCategory={initialCategory}
         initialCollection={matchedCollection ?? "ALL"}

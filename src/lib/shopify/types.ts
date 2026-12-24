@@ -21,6 +21,7 @@ export interface ProductColorOption {
   gradient: string;
   image: string;
   images: string[];
+  modelImage?: string;
   stageBgHex: string;
   stageGlowHex?: string;
   accentBarHex: string;
@@ -30,6 +31,7 @@ export interface ProductColorOption {
 export interface Product {
   id: string;
   handle: string;
+  createdAt?: string;
   indexLabel: string;
   title: string;
   category: ProductCategory;
@@ -45,6 +47,10 @@ export interface Product {
   accentBarHex: string;
   images: string[];
   characterImages?: string[];
+  /** On-model shot: the photo whose alt text says "model", else the last one after the four angles */
+  modelImage?: string;
+  /** Colour the model shot belongs to, when it is not the main one */
+  lookbookHandle?: string;
   colorOptions?: ProductColorOption[];
   variants: ProductVariant[];
 }

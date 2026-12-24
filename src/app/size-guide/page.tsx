@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Footer } from "@/components/layout/Footer";
+import { PageShell } from "@/components/layout/PageShell";
 
 export const metadata = {
+  alternates: { canonical: "/size-guide" },
   title: "Size Guide — ORIGINAL BEING | Drop 01",
   description:
     "Flat garment measurements and fit notes for Original Being Drop 01 tees, hoodies, and jackets.",
@@ -45,46 +46,33 @@ const TABLES = [
 
 export default function SizeGuidePage() {
   return (
-    <main className="min-h-screen bg-[#FAF9F6] pt-[68px] text-[#141414]">
-      <section className="border-b border-[#D6D3CD] bg-[#E7E9EC]/60 px-5 py-14 md:px-10 lg:px-14">
-        <div className="mx-auto max-w-5xl">
-          <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
-            Client Care · Fit &amp; Proportions
-          </p>
-          <h1 className="font-serif-editorial mt-3 text-4xl md:text-5xl">
-            Drop 01 Size Guide
-          </h1>
-          <p className="mt-3 max-w-xl text-xs leading-relaxed text-[#3A3A3A]">
-            All measurements are taken flat in inches. Take your true size for the
-            intended relaxed silhouette, or size down for a closer tailored fit.
-          </p>
-        </div>
-      </section>
-
-      <section className="px-5 py-14 md:px-10 lg:px-14">
-        <div className="mx-auto max-w-5xl space-y-14">
+    <PageShell
+      eyebrow="Client Care · Fit & Proportions"
+      title="Drop 01 Size Guide"
+      intro="All measurements are taken flat in inches. Take your true size for the intended relaxed silhouette, or size down for a closer tailored fit."
+    >
           {TABLES.map((table) => (
-            <div key={table.title} className="border-b border-[#E2DFD7] pb-12 last:border-b-0">
-              <h2 className="text-lg font-medium text-[#141414]">{table.title}</h2>
-              <p className="mt-1 text-xs text-[#7A7A7A]">{table.fit}</p>
+            <div key={table.title} className="ob-glass rounded-3xl p-5 md:p-8">
+              <h2 className="text-lg font-medium text-ink">{table.title}</h2>
+              <p className="mt-1 text-xs text-muted">{table.fit}</p>
 
               <div className="mt-5 overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#141414] font-mono-spec text-[10px] uppercase tracking-[0.16em] text-[#7A7A7A]">
+                    <tr className="border-b border-ink font-mono-spec text-[10px] uppercase tracking-[0.16em] text-muted">
                       <th className="py-3 pr-6">Size</th>
                       <th className="py-3 pr-6">Chest (Pit-to-Pit)</th>
                       <th className="py-3 pr-6">Body Length</th>
                       <th className="py-3">Shoulder Width</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2DFD7] font-mono-spec text-[11px]">
+                  <tbody className="divide-y divide-line font-mono-spec text-[11px]">
                     {table.rows.map((r) => (
                       <tr key={r.size}>
                         <td className="py-3 pr-6 font-semibold">{r.size}</td>
-                        <td className="py-3 pr-6 text-[#3A3A3A]">{r.chest}</td>
-                        <td className="py-3 pr-6 text-[#3A3A3A]">{r.length}</td>
-                        <td className="py-3 text-[#3A3A3A]">{r.shoulder}</td>
+                        <td className="py-3 pr-6 text-body">{r.chest}</td>
+                        <td className="py-3 pr-6 text-body">{r.length}</td>
+                        <td className="py-3 text-body">{r.shoulder}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -93,18 +81,9 @@ export default function SizeGuidePage() {
             </div>
           ))}
 
-          <div className="pt-2">
-            <Link
-              href="/shop"
-              className="inline-block border border-[#141414] px-7 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#141414] transition-colors hover:bg-[#141414] hover:text-[#FAF9F6]"
-            >
-              Return to Shopping Store
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <Footer />
-    </main>
+          <Link href="/shop" className="ob-btn ob-btn-solid">
+            Return to Shopping Store
+          </Link>
+    </PageShell>
   );
 }

@@ -4,6 +4,7 @@ import { PolicyPageView } from "@/components/layout/PolicyPageView";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy Policy — ORIGINAL BEING",
   description:
     "How Original Being collects, uses, and protects your personal information.",
@@ -20,7 +21,7 @@ const FALLBACK_SECTIONS = [
   },
   {
     heading: "Payments & Security",
-    body: "All online payments are processed through encrypted, PCI-compliant payment gateways (including Razorpay and Shopify Checkout). Original Being does not store your raw card or banking credentials on our servers.",
+    body: "All online payments are processed through encrypted, PCI-compliant payment gateways (through Shopify Checkout and our payment providers). Original Being does not store your raw card or banking credentials on our servers.",
   },
   {
     heading: "Cookies & Analytics",

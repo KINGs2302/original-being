@@ -78,11 +78,8 @@ export function Navbar({ products }: NavbarProps) {
           <nav aria-label="Primary navigation" className="hidden md:block">
             <LiquidTabs
               items={NAV_ITEMS}
-              activeIndex={Math.max(
-                0,
-                NAV_ITEMS.findIndex((item) =>
-                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href!)
-                )
+              activeIndex={NAV_ITEMS.findIndex((item) =>
+                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href!)
               )}
             />
           </nav>
@@ -96,7 +93,7 @@ export function Navbar({ products }: NavbarProps) {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search store"
-              className="liquid-glass liquid-glass-interactive flex h-9 w-9 items-center justify-center rounded-full text-[#141414] active:scale-[0.96]"
+              className="liquid-glass liquid-glass-interactive flex h-9 w-9 items-center justify-center rounded-full text-ink active:scale-[0.96]"
             >
               <Search className="h-4 w-4 stroke-[1.5]" />
             </button>
@@ -105,12 +102,12 @@ export function Navbar({ products }: NavbarProps) {
               type="button"
               onClick={openCart}
               aria-label={`Open shopping bag (${totalQuantity} items)`}
-              className="liquid-glass liquid-glass-interactive relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[#141414] active:scale-[0.96] sm:gap-2 sm:px-3"
+              className="liquid-glass liquid-glass-interactive relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-ink active:scale-[0.96] sm:gap-2 sm:px-3"
             >
               <span className="hidden font-mono-spec text-[10px] font-medium uppercase tracking-[0.18em] sm:inline">
                 Bag
               </span>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#141414] font-mono-spec text-[10px] text-[#FAF9F6]">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink font-mono-spec text-[10px] text-canvas">
                 {totalQuantity}
               </span>
             </button>
@@ -119,7 +116,7 @@ export function Navbar({ products }: NavbarProps) {
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              className="liquid-glass liquid-glass-interactive flex h-9 w-9 items-center justify-center rounded-full text-[#141414] active:scale-[0.96] md:hidden"
+              className="liquid-glass liquid-glass-interactive flex h-9 w-9 items-center justify-center rounded-full text-ink active:scale-[0.96] md:hidden"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4 stroke-[1.5]" />
@@ -141,41 +138,46 @@ export function Navbar({ products }: NavbarProps) {
               style={{ transformOrigin: "top" }}
               className="liquid-sheet-backdrop liquid-sheet-lip mt-2.5 rounded-3xl p-4 md:hidden"
             >
-              <nav className="liquid-glass-card flex flex-col space-y-3 rounded-2xl p-4">
+              <nav
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest("a")) setMobileOpen(false);
+                }}
+                className="liquid-glass-card flex flex-col space-y-3 rounded-2xl p-4"
+              >
                 <Link
                   href="/"
-                  className="text-xs uppercase tracking-[0.2em] text-[#141414]"
+                  className="text-xs uppercase tracking-[0.2em] text-ink"
                 >
                   Lookbook
                 </Link>
                 <Link
                   href="/shop"
-                  className="text-xs uppercase tracking-[0.2em] text-[#141414]"
+                  className="text-xs uppercase tracking-[0.2em] text-ink"
                 >
                   Store
                 </Link>
-                <div className="flex flex-col space-y-3 border-t border-[#141414]/10 pt-3">
+                <div className="flex flex-col space-y-3 border-t border-ink/10 pt-3">
                   <Link
                     href="/about"
-                    className="text-xs uppercase tracking-[0.2em] text-[#141414]"
+                    className="text-xs uppercase tracking-[0.2em] text-ink"
                   >
                     About
                   </Link>
                   <Link
                     href="/size-guide"
-                    className="text-xs uppercase tracking-[0.2em] text-[#141414]"
+                    className="text-xs uppercase tracking-[0.2em] text-ink"
                   >
                     Size Guide
                   </Link>
                   <Link
                     href="/shipping-returns"
-                    className="text-xs uppercase tracking-[0.2em] text-[#141414]"
+                    className="text-xs uppercase tracking-[0.2em] text-ink"
                   >
-                    Shipping &amp; Returns
+                    Shipping Policy
                   </Link>
                 </div>
-                <div className="flex items-center justify-between border-t border-[#141414]/10 pt-3 sm:hidden">
-                  <span className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+                <div className="flex items-center justify-between border-t border-ink/10 pt-3 sm:hidden">
+                  <span className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
                     Appearance
                   </span>
                   <ThemeToggle />
@@ -195,7 +197,7 @@ export function Navbar({ products }: NavbarProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.28 }}
-              className="fixed inset-0 bg-[#141414]/35 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/35 backdrop-blur-sm"
               onClick={() => setSearchOpen(false)}
               aria-hidden="true"
             />
@@ -209,35 +211,35 @@ export function Navbar({ products }: NavbarProps) {
             >
               <div className="liquid-glass-card flex items-center justify-between rounded-full px-5 py-2.5">
                 <div className="flex flex-1 items-center gap-3">
-                  <Search className="h-4 w-4 text-[#7A7A7A]" />
+                  <Search className="h-4 w-4 text-muted" />
                   <input
                     type="text"
                     autoFocus
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search designs — Tees, Hoodies, Jackets..."
-                    className="w-full bg-transparent text-sm text-[#141414] placeholder:text-[#7A7A7A] focus:outline-none"
+                    className="w-full bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => setSearchOpen(false)}
                   aria-label="Close search"
-                  className="ml-3 flex h-8 w-8 items-center justify-center rounded-full text-[#141414] transition-colors hover:bg-white/70"
+                  className="ml-3 flex h-8 w-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="mt-6">
-                <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#5A5A5A]">
+                <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-body">
                   {searchQuery.trim()
                     ? `Results (${filteredProducts.length})`
                     : "Featured Pieces"}
                 </p>
 
                 {filteredProducts.length === 0 ? (
-                  <p className="mt-4 text-xs text-[#5A5A5A]">
+                  <p className="mt-4 text-xs text-body">
                     No pieces matched &ldquo;{searchQuery}&rdquo;.
                   </p>
                 ) : (
@@ -260,10 +262,10 @@ export function Navbar({ products }: NavbarProps) {
                             className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                         </div>
-                        <p className="mt-2 truncate text-xs font-medium text-[#141414]">
+                        <p className="mt-2 truncate text-xs font-medium text-ink">
                           {product.title}
                         </p>
-                        <p className="font-mono-spec text-[10px] text-[#7A7A7A]">
+                        <p className="font-mono-spec text-[10px] text-muted">
                           {formatPrice(product.price, product.currency)} · {product.colorwayName}
                         </p>
                       </Link>

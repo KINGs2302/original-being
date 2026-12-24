@@ -21,7 +21,7 @@ export function BrandLogo({
   return (
     <span
       className={`inline-flex items-center gap-2 sm:gap-3 ${
-        variant === "auto" ? "text-[#141414]" : ""
+        variant === "auto" ? "text-ink" : ""
       } ${className}`}
     >
       {/* Geometric Original Being Emblem */}

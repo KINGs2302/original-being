@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Footer } from "@/components/layout/Footer";
+import { PageShell } from "@/components/layout/PageShell";
 
 export interface PolicyFallbackSection {
   heading: string;
@@ -22,36 +22,24 @@ export function PolicyPageView({
   const hasShopifyContent = Boolean(shopifyHtml && shopifyHtml.trim().length > 0);
 
   return (
-    <main className="min-h-screen bg-[#FAF9F6] pt-[68px] text-[#141414]">
-      <section className="border-b border-[#D6D3CD] bg-[#EBE6E1]/50 px-5 py-14 md:px-10 lg:px-14">
-        <div className="mx-auto max-w-4xl">
-          <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
-            {eyebrow}
-          </p>
-          <h1 className="font-serif-editorial mt-3 text-4xl md:text-5xl">
-            {title}
-          </h1>
-        </div>
-      </section>
-
-      <section className="px-5 py-14 md:px-10 lg:px-14">
-        <div className="mx-auto max-w-4xl">
+    <PageShell eyebrow={eyebrow} title={title}>
+      <section className="ob-glass rounded-3xl p-6 md:p-10">
           {hasShopifyContent ? (
             <div
-              className="space-y-4 text-sm leading-relaxed text-[#3A3A3A] [&_a]:underline [&_h1]:mt-8 [&_h1]:text-xl [&_h1]:font-medium [&_h1]:text-[#141414] [&_h2]:mt-8 [&_h2]:text-base [&_h2]:font-medium [&_h2]:text-[#141414] [&_h3]:mt-6 [&_h3]:text-sm [&_h3]:font-medium [&_h3]:text-[#141414] [&_li]:ml-5 [&_li]:list-disc [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:space-y-1.5"
+              className="space-y-4 text-sm leading-relaxed text-body [&_a]:underline [&_h1]:mt-8 [&_h1]:text-xl [&_h1]:font-medium [&_h1]:text-ink [&_h2]:mt-8 [&_h2]:text-base [&_h2]:font-medium [&_h2]:text-ink [&_h3]:mt-6 [&_h3]:text-sm [&_h3]:font-medium [&_h3]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:space-y-1.5"
               dangerouslySetInnerHTML={{ __html: shopifyHtml as string }}
             />
           ) : (
-            <div className="divide-y divide-[#E2DFD7]">
+            <div className="divide-y divide-line">
               {fallbackSections.map((section, idx) => (
                 <div
                   key={section.heading}
                   className={idx === 0 ? "pb-8" : "py-8"}
                 >
-                  <h2 className="text-base font-medium text-[#141414]">
+                  <h2 className="text-base font-medium text-ink">
                     {section.heading}
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[#3A3A3A]">
+                  <p className="mt-2 text-sm leading-relaxed text-body">
                     {section.body}
                   </p>
                 </div>
@@ -59,24 +47,15 @@ export function PolicyPageView({
             </div>
           )}
 
-          <div className="mt-10 border-t border-[#E2DFD7] pt-8 flex flex-wrap gap-4">
-            <Link
-              href="/shop"
-              className="inline-block bg-[#141414] px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#FAF9F6] transition-colors hover:bg-black"
-            >
+          <div className="mt-10 flex flex-wrap gap-3 border-t border-line pt-8">
+            <Link href="/shop" className="ob-btn ob-btn-solid">
               Shop Drop 01
             </Link>
-            <Link
-              href="/contact"
-              className="inline-block border border-[#141414] px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#141414] transition-colors hover:bg-[#141414] hover:text-[#FAF9F6]"
-            >
+            <Link href="/contact" className="ob-btn ob-btn-glass">
               Contact Us
             </Link>
           </div>
-        </div>
       </section>
-
-      <Footer />
-    </main>
+    </PageShell>
   );
 }

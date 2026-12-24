@@ -20,7 +20,7 @@ interface ShopStoreClientProps {
 
 const EASE = [0.65, 0, 0.25, 1] as const;
 const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "4XL"];
-const VIEW_LABELS = ["Front", "Back", "On model", "Details"]; // follows Shopify image order
+const VIEW_LABELS = ["Front", "Back", "On model", "Details"]; // "On model" is the last uploaded photo
 const WISH_KEY = "ob-wishlist";
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 const clean = (t: string) => t.replace(/spider[\s-]*man/gi, "Spider-Man").replace(/desing/gi, "Design");
@@ -176,6 +176,7 @@ export function ShopStoreClient({
   const color = active?.colorOptions?.[colorIdx];
   const images = (color?.images?.length ? color.images : active?.images) ?? [];
   const front = color?.image || images[0];
+  const modelImage = color ? color.modelImage : active?.modelImage;
 
   const resetChoices = () => { setView(0); setColorIdx(0); setSize(""); setHint(""); };
   const go = (step: number) => {
@@ -234,17 +235,15 @@ export function ShopStoreClient({
     : total ? [0] : [];
   const spread = narrow ? 52 : 33;
   const views = VIEW_LABELS.map((label, i) => ({ label, i })).filter(
-    ({ i }) => i === 0 || i === 3 || i < images.length
+    ({ i }) => i === 0 || i === 3 || (i === 2 ? Boolean(modelImage) : i < images.length)
   );
 
   return (
     <MotionConfig reducedMotion="user">
       <style>{`
-        .ob-store{--ink:#161712;--glass:rgba(255,255,255,.38);--lip:rgba(255,255,255,.75);
+        .ob-store{--ink:var(--ob-ink);
           color:var(--ink);background-color:var(--tint);transition:background-color .8s ease}
-        :root[data-theme="dark"] .ob-store{background-color:color-mix(in srgb,var(--deep) 45%,#0e0f0d);--ink:#f3f2ec;--glass:rgba(255,255,255,.07);--lip:rgba(255,255,255,.18)}
-        .ob-glass{background:var(--glass);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
-          border:1px solid var(--lip);box-shadow:inset 0 1px 0 var(--lip),0 12px 36px rgba(20,20,15,.09)}
+        :root[data-theme="dark"] .ob-store{background-color:color-mix(in srgb,var(--deep) 45%,#0e0f0d)}
         .ob-solid{background-color:var(--deep);color:#faf9f6;transition:background-color .8s ease,transform .15s ease}
         :root[data-theme="dark"] .ob-solid{background-color:var(--tint);color:var(--deep)}
         .ob-muted{color:color-mix(in srgb,var(--ink) 58%,transparent)}
@@ -268,7 +267,7 @@ export function ShopStoreClient({
           </div>
           <button type="button" onClick={openCart} className="ob-glass flex shrink-0 items-center gap-3 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-wider">
             <Heart className="h-3.5 w-3.5" /> {wish.length}
-            <span className="ob-line border-l pl-3">Bag {totalQuantity}</span>
+            <span className="ob-line hidden border-l pl-3 sm:inline">Bag {totalQuantity}</span>
           </button>
         </div>
 
@@ -304,7 +303,7 @@ export function ShopStoreClient({
                         const isCenter = o === 0;
                         const otherImages = p.colorOptions?.[0]?.images;
                         const url = isCenter
-                          ? (view === 0 ? front : images[view] ?? front)
+                          ? (view === 0 ? front : view === 2 ? modelImage ?? front : images[view] ?? front)
                           : p.colorOptions?.[0]?.image || otherImages?.[0] || p.images[0];
                         return (
                           <motion.div
@@ -424,7 +423,10 @@ export function ShopStoreClient({
 
               <div>
                 <div className="mb-2 flex items-end justify-between gap-3">
-                  <p className="text-2xl"><Swap id={`${active.id}-price`}>{formatPrice(active.price, active.currency)}</Swap></p>
+                  <p className="text-2xl"><Swap id={`${active.id}-${colorIdx}-${size}-price`}>
+                    {!size && new Set(variants.map((v) => v.price)).size > 1 && <span className="ob-muted text-xs">From </span>}
+                    {formatPrice(variants.find((v) => v.size === size)?.price ?? (variants.length ? Math.min(...variants.map((v) => v.price)) : active.price), active.currency)}
+                  </Swap></p>
                   <p role="status" className="text-[11px] font-medium">{hint}</p>
                 </div>
                 <button type="button" onClick={addToBag} disabled={soldOut} className="ob-solid flex w-full items-center justify-between rounded-full px-6 py-4 text-[11px] font-semibold uppercase tracking-wider active:scale-[0.98] disabled:opacity-50">

@@ -17,7 +17,7 @@ function rgbToHex(r: number, g: number, b: number): string {
  * Sample the dominant garment color from the center chest area of a mockup image
  * and build a subtle 2-stop gradient swatch. Falls back silently on CORS/load failure.
  */
-function sampleGarmentGradient(imageUrl: string): Promise<string | null> {
+export function sampleGarmentGradient(imageUrl: string): Promise<string | null> {
   if (!imageUrl) return Promise.resolve(null);
   const cached = gradientCache.get(imageUrl);
   if (cached) return Promise.resolve(cached);
@@ -158,9 +158,9 @@ export function ColorSwatchDot({
       aria-label={`Select color ${label}`}
       aria-pressed={selected}
       style={{ background: gradient }}
-      className={`${dim} relative shrink-0 rounded-full border border-[#141414]/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)] transition-transform duration-200 ${
+      className={`${dim} relative shrink-0 rounded-full border border-ink/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)] transition-transform duration-200 ${
         selected
-          ? "scale-110 ring-2 ring-[#141414] ring-offset-2 ring-offset-[#FAF9F6]"
+          ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-canvas"
           : "hover:scale-105"
       }`}
     />

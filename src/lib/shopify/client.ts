@@ -24,9 +24,12 @@ export function isShopifyConfigured(): boolean {
 export async function shopifyFetch<T>({
   query,
   variables,
+  fresh = false,
 }: {
   query: string;
   variables?: Record<string, unknown>;
+  /** Never cache: needed for mutations, or shoppers end up sharing one cart */
+  fresh?: boolean;
 }): Promise<T> {
   if (!domain || !storefrontToken) {
     throw new Error("Shopify Storefront credentials are not configured.");
@@ -39,7 +42,7 @@ export async function shopifyFetch<T>({
       "X-Shopify-Storefront-Access-Token": storefrontToken,
     },
     body: JSON.stringify({ query, variables }),
-    next: { revalidate: 60 },
+    ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 60, tags: ["shopify"] } }),
   });
 
   if (!res.ok) {
@@ -64,6 +67,7 @@ interface ShopifyProductResponse {
         id: string;
         handle: string;
         title: string;
+        createdAt?: string;
         productType: string;
         category?: {
           id: string;
@@ -86,7 +90,7 @@ interface ShopifyProductResponse {
             } | null;
           }>;
         }>;
-        images: { edges: Array<{ node: { url: string } }> };
+        images: { edges: Array<{ node: { url: string; altText?: string | null } }> };
         variants: {
           edges: Array<{
             node: {
@@ -150,12 +154,20 @@ const CATEGORY_PALETTES: Record<
   ],
 };
 
-function splitShopifyImages(rawImages: string[]): {
+/** Alt text that marks a photo as the on-model shot, in any upload position */
+const MODEL_ALT_PATTERN = /\bmodel\b|\bon[- ]?body\b/i;
+
+function splitShopifyImages(photos: Array<{ url: string; altText?: string | null }>): {
   images: string[];
+  modelImage?: string;
   characterImages: string[];
 } {
+  const rawImages = photos.map((p) => p.url);
+  const tagged = photos.find((p) => MODEL_ALT_PATTERN.test(p.altText ?? ""))?.url;
   return {
-    images: rawImages.slice(0, 4),
+    images: rawImages.filter((url) => url !== tagged).slice(0, 4),
+    // Without alt text: photos 1-4 are front, back and sleeves; the last one after them is the model
+    modelImage: tagged ?? (rawImages.length > 4 ? rawImages[rawImages.length - 1] : undefined),
     // Pull up to the last 7 uploaded images so newly appended design shots drive the lookbook
     characterImages: rawImages.slice(-7),
   };
@@ -169,16 +181,16 @@ function pickDesignPalette(
   tags: string[] = []
 ): { stageBgHex: string; stageGlowHex: string; accentBarHex: string } {
   const lower = `${title} ${colorwayName} ${tags.join(" ")}`.toLowerCase();
-  if (lower.includes("red") || lower.includes("crimson") || lower.includes("burgundy")) {
+  if (/\b(red|crimson|burgundy)\b/.test(lower)) {
     return { stageBgHex: "#421D21", stageGlowHex: "#6D2E35", accentBarHex: "#FAF9F6" };
   }
-  if (lower.includes("black") || lower.includes("obsidian") || lower.includes("noir")) {
+  if (/\b(black|obsidian|noir)\b/.test(lower)) {
     return { stageBgHex: "#202124", stageGlowHex: "#363940", accentBarHex: "#FAF9F6" };
   }
-  if (lower.includes("wild") || lower.includes("forest") || lower.includes("green") || lower.includes("moss")) {
+  if (/\b(wild|forest|green|moss)\b/.test(lower)) {
     return { stageBgHex: "#2B362E", stageGlowHex: "#445749", accentBarHex: "#FAF9F6" };
   }
-  if (lower.includes("blue") || lower.includes("navy") || lower.includes("slate")) {
+  if (/\b(blue|navy|slate)\b/.test(lower)) {
     return { stageBgHex: "#222B36", stageGlowHex: "#374759", accentBarHex: "#FAF9F6" };
   }
   const pool = CATEGORY_PALETTES[category] ?? DEFAULT_PALETTE;
@@ -196,7 +208,7 @@ const CATEGORY_MATCHERS: Array<{ category: ProductCategory; pattern: RegExp }> =
   },
   {
     category: "Shorts",
-    pattern: /\b(shorts?|sweatshorts?|trunks?)\b/i,
+    pattern: /\b(shorts?(?![- ]?sleeve)|sweatshorts?|trunks?)\b/i,
   },
   {
     category: "T-Shirts",
@@ -324,8 +336,9 @@ export async function getDrop01Products(): Promise<Product[]> {
       const stageGlowHex = customStageBgHex
         ? deriveStageGlowHex(customStageBgHex)
         : palette.stageGlowHex;
-      const rawImages = node.images.edges.map((e) => e.node.url);
-      const { images, characterImages } = splitShopifyImages(rawImages);
+      const { images, characterImages, modelImage } = splitShopifyImages(
+        node.images.edges.map((e) => e.node)
+      );
 
       // Build internal colorOptions when a single Shopify product contains multiple Color variants
       const shopifyColorValues = node.options?.find(
@@ -360,6 +373,7 @@ export async function getDrop01Products(): Promise<Product[]> {
             gradient: swatch.gradient,
             image: primaryImg,
             images: colorImages,
+            modelImage,
             stageBgHex: customStageBgHex || cPalette.stageBgHex,
             stageGlowHex: customStageBgHex
               ? deriveStageGlowHex(customStageBgHex)
@@ -373,6 +387,7 @@ export async function getDrop01Products(): Promise<Product[]> {
       const product: Product = {
         id: node.id,
         handle: node.handle,
+        createdAt: node.createdAt,
         indexLabel: String(idx + 1).padStart(2, "0"),
         title: node.title,
         category,
@@ -388,6 +403,7 @@ export async function getDrop01Products(): Promise<Product[]> {
         accentBarHex: node.accentBarHex?.value || palette.accentBarHex,
         images,
         characterImages,
+        modelImage,
         colorOptions,
         variants,
       };
@@ -534,8 +550,9 @@ function mergeColorGroupedProducts(
   const merged: Product[] = [];
 
   for (const group of buckets.values()) {
-    if (group.length === 1 || group[0].product.colorOptions?.length) {
-      merged.push(group[0].product);
+    // Products that already carry their own colour variants stay separate (never drop one)
+    if (group.length === 1 || group.some((g) => g.product.colorOptions?.length)) {
+      merged.push(...group.map((g) => g.product));
       continue;
     }
 
@@ -563,6 +580,7 @@ function mergeColorGroupedProducts(
         gradient: swatch.gradient,
         image: item.product.images[0] || "",
         images: item.product.images,
+        modelImage: item.product.modelImage,
         stageBgHex: item.product.stageBgHex,
         stageGlowHex: item.product.stageGlowHex,
         accentBarHex: item.product.accentBarHex,
@@ -570,8 +588,14 @@ function mergeColorGroupedProducts(
       };
     });
 
+    // Any colour's model shot, or a newly added colour, should bring the design into the lookbook
+    const withModel = primary.modelImage ? primary : sorted.find((s) => s.product.modelImage)?.product;
+
     merged.push({
       ...primary,
+      modelImage: withModel?.modelImage,
+      lookbookHandle: withModel?.handle,
+      createdAt: sorted.map((s) => s.product.createdAt ?? "").sort().pop() || undefined,
       title: sorted[0].baseTitle,
       colorwayName: colorOptions[0].name,
       colorOptions,
@@ -597,6 +621,7 @@ export async function createShopifyCheckout(
   const data = await shopifyFetch<CartCreateResponse>({
     query: CART_CREATE_MUTATION,
     variables: { lines },
+    fresh: true,
   });
 
   const errors = data.cartCreate.userErrors;

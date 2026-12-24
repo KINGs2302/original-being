@@ -51,7 +51,7 @@ export function CartDrawer() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="fixed inset-0 bg-[#141414]/30 backdrop-blur-[4px]"
+            className="fixed inset-0 bg-black/30 backdrop-blur-[4px]"
             onClick={closeCart}
             aria-hidden="true"
           />
@@ -62,17 +62,17 @@ export function CartDrawer() {
             animate={{ x: 0, scaleY: 1 }}
             exit={{ x: "106%", scaleY: 0.96 }}
             transition={{ type: "spring", stiffness: 280, damping: 30, mass: 0.9 }}
-            className="liquid-sheet-backdrop liquid-sheet-lip-left relative z-10 m-0 flex h-full w-full max-w-[420px] flex-col text-[#141414] sm:m-3 sm:h-[calc(100%-24px)] sm:rounded-3xl"
+            className="liquid-sheet-backdrop liquid-sheet-lip-left relative z-10 m-0 flex h-full w-full max-w-[420px] flex-col text-ink sm:m-3 sm:h-[calc(100%-24px)] sm:rounded-3xl"
           >
-            <div className="flex items-center justify-between border-b border-[#141414]/10 px-6 py-5">
+            <div className="flex items-center justify-between border-b border-ink/10 px-6 py-5">
               <div className="flex items-center gap-3">
                 <span className="text-xs font-medium uppercase tracking-[0.18em]">Your Bag</span>
-                <span className="font-mono-spec text-[11px] text-[#7A7A7A]">({totalQuantity})</span>
+                <span className="font-mono-spec text-[11px] text-muted">({totalQuantity})</span>
               </div>
               <button
                 onClick={closeCart}
                 aria-label="Close bag"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-[#141414] transition-colors hover:bg-white/60"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -81,8 +81,8 @@ export function CartDrawer() {
             <div className="flex-1 overflow-y-auto px-5 py-5">
               {items.length === 0 ? (
                 <div className="liquid-glass-card flex h-full flex-col items-center justify-center rounded-2xl p-6 text-center">
-                  <p className="font-serif-editorial text-2xl text-[#141414]">Your bag is empty.</p>
-                  <p className="mt-2 max-w-[240px] text-xs leading-relaxed text-[#7A7A7A]">
+                  <p className="font-serif-editorial text-2xl text-ink">Your bag is empty.</p>
+                  <p className="mt-2 max-w-[240px] text-xs leading-relaxed text-muted">
                     Explore essentials—heavyweight tees, French terry hoodies, and tailored outerwear.
                   </p>
                 </div>
@@ -93,7 +93,7 @@ export function CartDrawer() {
                       key={item.variantId}
                       className="liquid-glass-card flex gap-4 rounded-2xl p-3.5"
                     >
-                      <div className="h-24 w-[72px] shrink-0 overflow-hidden rounded-xl bg-[#F2F0EB]">
+                      <div className="h-24 w-[72px] shrink-0 overflow-hidden rounded-xl bg-white/40">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.image}
@@ -104,22 +104,22 @@ export function CartDrawer() {
                       <div className="flex min-w-0 flex-1 flex-col justify-between">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h4 className="truncate text-sm font-medium text-[#141414]">{item.title}</h4>
-                            <p className="mt-0.5 truncate font-mono-spec text-[10px] uppercase tracking-wider text-[#7A7A7A]">
+                            <h4 className="truncate text-sm font-medium text-ink">{item.title}</h4>
+                            <p className="mt-0.5 truncate font-mono-spec text-[10px] uppercase tracking-wider text-muted">
                               {item.colorwayName} · Size {item.size}
                             </p>
                           </div>
-                          <span className="shrink-0 text-sm font-medium text-[#141414]">
+                          <span className="shrink-0 text-sm font-medium text-ink">
                             {formatPrice(item.price * item.quantity, item.currency)}
                           </span>
                         </div>
 
                         <div className="mt-3 flex items-center justify-between">
-                          <div className="flex items-center rounded-full border border-[#141414]/15 bg-white/70 px-1">
+                          <div className="flex items-center rounded-full border border-ink/15 bg-white/70 px-1">
                             <button
                               onClick={() => updateQuantity(item.variantId, item.quantity - 1)}
                               aria-label="Decrease quantity"
-                              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-white"
+                              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-ink/10"
                             >
                               <Minus className="h-3 w-3" />
                             </button>
@@ -129,14 +129,14 @@ export function CartDrawer() {
                             <button
                               onClick={() => updateQuantity(item.variantId, item.quantity + 1)}
                               aria-label="Increase quantity"
-                              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-white"
+                              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-ink/10"
                             >
                               <Plus className="h-3 w-3" />
                             </button>
                           </div>
                           <button
                             onClick={() => removeItem(item.variantId)}
-                            className="text-[11px] uppercase tracking-wider text-[#7A7A7A] underline underline-offset-4 hover:text-[#141414]"
+                            className="text-[11px] uppercase tracking-wider text-muted underline underline-offset-4 hover:text-ink"
                           >
                             Remove
                           </button>
@@ -152,12 +152,12 @@ export function CartDrawer() {
               <div className="p-4 pt-0">
                 <div className="liquid-glass-card rounded-2xl p-5">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="uppercase tracking-[0.14em] text-[#7A7A7A]">Subtotal</span>
-                    <span className="font-semibold text-[#141414]">
+                    <span className="uppercase tracking-[0.14em] text-muted">Subtotal</span>
+                    <span className="font-semibold text-ink">
                       {formatPrice(subtotal, currency)}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-[#7A7A7A]">
+                  <p className="mt-1.5 text-[11px] text-muted">
                     Shipping, taxes, and promo codes calculated at Shopify checkout.
                   </p>
                   {checkoutError && (
@@ -169,7 +169,7 @@ export function CartDrawer() {
                     type="button"
                     onClick={handleCheckout}
                     disabled={checkingOut}
-                    className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#141414] text-[11px] font-medium uppercase tracking-[0.18em] text-[#FAF9F6] transition-colors hover:bg-black disabled:opacity-60"
+                    className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-[11px] font-medium uppercase tracking-[0.18em] text-canvas transition-colors hover:opacity-90 disabled:opacity-60"
                   >
                     <span>{checkingOut ? "Redirecting to Shopify..." : "Proceed to Checkout"}</span>
                     <ArrowRight className="h-3.5 w-3.5" />

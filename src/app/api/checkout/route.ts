@@ -24,11 +24,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
-  const rawLines = Array.isArray(body.lines) ? body.lines : [];
+  const rawLines = Array.isArray(body?.lines) ? body.lines : [];
   const lines = rawLines
     .filter(
       (l): l is { merchandiseId: string; quantity: number } =>
-        typeof l.merchandiseId === "string" &&
+        typeof l?.merchandiseId === "string" &&
         l.merchandiseId.startsWith("gid://shopify/ProductVariant/") &&
         typeof l.quantity === "number" &&
         Number.isInteger(l.quantity) &&

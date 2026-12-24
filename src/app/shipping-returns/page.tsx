@@ -4,23 +4,28 @@ import { PolicyPageView } from "@/components/layout/PolicyPageView";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Shipping & Returns — ORIGINAL BEING | Drop 01",
+  alternates: { canonical: "/shipping-returns" },
+  title: "Shipping Policy — ORIGINAL BEING",
   description:
-    "Dispatch timelines, global shipping, and 14-day return policy for Original Being Drop 01.",
+    "Where we ship, shipping charges, and delivery timelines for Original Being.",
 };
 
 const FALLBACK_SECTIONS = [
   {
-    heading: "December 2026 Event Dispatch",
-    body: "All Drop 01 orders are processed and dispatched within 48 business hours from our fulfillment studio. Tracking numbers are sent automatically via email upon carrier handoff.",
+    heading: "Where We Ship",
+    body: "We ship within India only. Shipping charges depend on your order and location and are shown at checkout before you pay.",
   },
   {
-    heading: "Domestic & International Rates",
-    body: "Complimentary express shipping is included on orders over $250 USD. International duties and taxes are calculated transparently at Shopify Checkout.",
+    heading: "Dispatch & Delivery",
+    body: "We usually dispatch within 48 business hours. Delivery usually takes 4 to 8 business days after dispatch, and remote areas can take longer. We email a tracking link once your order ships.",
   },
   {
-    heading: "14-Day Returns & Exchanges",
-    body: "Unworn garments with original tags and packaging may be returned or exchanged for a different size within 14 days of delivery. Contact getoriginalbeing@gmail.com with your order number to initiate a label.",
+    heading: "Payment",
+    body: "Orders are prepaid only. Cash on Delivery is not available.",
+  },
+  {
+    heading: "Lost or Damaged Parcels",
+    body: "If your parcel arrives damaged, or is marked delivered but you have not received it, email getoriginalbeing@gmail.com within 48 hours of the delivery date.",
   },
 ];
 
@@ -30,7 +35,7 @@ export default async function ShippingReturnsPage() {
   return (
     <PolicyPageView
       eyebrow="Client Care · Fulfillment"
-      title={shippingPolicy?.title || "Shipping & Returns"}
+      title={shippingPolicy?.title || "Shipping Policy"}
       shopifyHtml={shippingPolicy?.body}
       fallbackSections={FALLBACK_SECTIONS}
     />

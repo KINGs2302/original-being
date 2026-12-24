@@ -1,17 +1,16 @@
 import Link from "next/link";
 import { BrandLogo } from "./BrandLogo";
+import { getDrop01Products } from "@/lib/shopify/client";
 
-export function Footer() {
+export async function Footer() {
+  const categories = Array.from(new Set((await getDrop01Products()).map((p) => p.category)));
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-[#141414] px-5 py-16 text-[#FAF9F6] md:px-10 lg:px-14">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-10 h-64 w-64 rounded-full bg-white/[0.04] blur-3xl"
-      />
-      <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-12">
+    <footer className="px-3 pt-6 pb-3 text-ink sm:px-6 sm:pb-6">
+      <div className="ob-glass mx-auto max-w-7xl rounded-3xl px-6 py-10 md:px-10">
+      <div className="grid gap-10 md:grid-cols-12">
         <div className="md:col-span-5">
-          <BrandLogo variant="light" />
-          <p className="mt-4 max-w-xs text-xs leading-relaxed text-[#A3A098]">
+          <BrandLogo variant="auto" />
+          <p className="mt-4 max-w-xs text-xs leading-relaxed text-muted">
             Cut-and-sew heavyweight essentials &amp; print-on-demand capsules
             engineered for everyday permanence.
           </p>
@@ -19,83 +18,70 @@ export function Footer() {
 
         <div className="grid grid-cols-2 gap-8 text-xs md:col-span-7 md:grid-cols-3">
           <div>
-            <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+            <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
               Collection
             </p>
-            <ul className="mt-4 space-y-2.5 text-[#D6D3CD]">
+            <ul className="mt-4 space-y-2.5 text-body">
               <li>
-                <Link href="/shop" className="hover:text-white">
+                <Link href="/shop" className="hover:text-ink">
                   All Products
                 </Link>
               </li>
-              <li>
-                <Link href="/shop?category=T-Shirts" className="hover:text-white">
-                  T-Shirts
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?category=Hoodies" className="hover:text-white">
-                  Hoodies
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?category=Jackets" className="hover:text-white">
-                  Jackets
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?category=Shorts" className="hover:text-white">
-                  Shorts
-                </Link>
-              </li>
+              {categories.map((category) => (
+                <li key={category}>
+                  <Link href={`/shop?category=${encodeURIComponent(category)}`} className="hover:text-ink">
+                    {category}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
           <div>
-            <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+            <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
               Client Care
             </p>
-            <ul className="mt-4 space-y-2.5 text-[#D6D3CD]">
+            <ul className="mt-4 space-y-2.5 text-body">
               <li>
-                <Link href="/about" className="hover:text-white">
+                <Link href="/about" className="hover:text-ink">
                   About Original Being
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-white">
+                <Link href="/contact" className="hover:text-ink">
                   Contact Us
                 </Link>
               </li>
               <li>
-                <Link href="/size-guide" className="hover:text-white">
+                <Link href="/size-guide" className="hover:text-ink">
                   Size Guide
                 </Link>
               </li>
               <li>
-                <Link href="/shipping-returns" className="hover:text-white">
-                  Shipping &amp; Returns
+                <Link href="/shipping-returns" className="hover:text-ink">
+                  Shipping Policy
                 </Link>
               </li>
             </ul>
           </div>
 
           <div className="col-span-2 md:col-span-1">
-            <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+            <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
               Policies
             </p>
-            <ul className="mt-4 space-y-2.5 text-[#D6D3CD]">
+            <ul className="mt-4 space-y-2.5 text-body">
               <li>
-                <Link href="/privacy" className="hover:text-white">
+                <Link href="/privacy" className="hover:text-ink">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-white">
+                <Link href="/terms" className="hover:text-ink">
                   Terms &amp; Conditions
                 </Link>
               </li>
               <li>
-                <Link href="/refund-policy" className="hover:text-white">
+                <Link href="/refund-policy" className="hover:text-ink">
                   Refund &amp; Cancellation
                 </Link>
               </li>
@@ -104,11 +90,12 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="mx-auto mt-14 flex max-w-7xl flex-col justify-between gap-4 border-t border-[#2A2A2A] pt-6 text-[11px] text-[#7A7A7A] sm:flex-row">
+      <div className="mt-10 flex flex-col justify-between gap-4 border-t border-line pt-6 text-[11px] text-muted sm:flex-row">
         <span>© 2026 Original Being. All rights reserved.</span>
         <span className="font-mono-spec uppercase tracking-[0.16em]">
           Drop 01 · Est. 2026
         </span>
+      </div>
       </div>
     </footer>
   );

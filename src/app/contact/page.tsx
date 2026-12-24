@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Footer } from "@/components/layout/Footer";
+import { PageShell } from "@/components/layout/PageShell";
 
 export const metadata = {
+  alternates: { canonical: "/contact" },
   title: "Contact Us — ORIGINAL BEING",
   description:
     "Get in touch with Original Being for orders, sizing help, and studio inquiries.",
@@ -9,49 +10,36 @@ export const metadata = {
 
 export default function ContactPage() {
   return (
-    <main className="min-h-screen bg-[#FAF9F6] pt-[68px] text-[#141414]">
-      <section className="border-b border-[#D6D3CD] bg-[#EBE6E1]/50 px-5 py-14 md:px-10 lg:px-14">
-        <div className="mx-auto max-w-4xl">
-          <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
-            Client Care · Support
-          </p>
-          <h1 className="font-serif-editorial mt-3 text-4xl md:text-5xl">
-            Contact Us
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#3A3A3A]">
-            Every Original Being garment is designed and manufactured in-house.
-            Reach out to our studio team for order assistance, sizing guidance,
-            returns, or general inquiries.
-          </p>
-        </div>
-      </section>
-
-      <section className="px-5 py-14 md:px-10 lg:px-14">
-        <div className="mx-auto grid max-w-4xl gap-10 md:grid-cols-2">
-          <div className="space-y-6 border-b border-[#E2DFD7] pb-8 md:border-b-0 md:border-r md:pb-0 md:pr-10">
+    <PageShell
+      eyebrow="Client Care · Support"
+      title="Contact Us"
+      intro="Every Original Being garment is designed and manufactured in-house. Reach out to our studio team for order assistance, sizing guidance, damaged or wrong items, or general inquiries."
+    >
+      <section className="ob-glass grid gap-10 rounded-3xl p-6 md:grid-cols-2 md:p-10">
+          <div className="space-y-6 border-b border-line pb-8 md:border-b-0 md:border-r md:pb-0 md:pr-10">
             <div>
-              <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+              <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
                 Customer Support Email
               </p>
               <a
                 href="mailto:getoriginalbeing@gmail.com"
-                className="mt-2 block text-base font-medium text-[#141414] hover:underline"
+                className="mt-2 block text-base font-medium text-ink hover:underline"
               >
                 getoriginalbeing@gmail.com
               </a>
-              <p className="mt-1 text-xs text-[#3A3A3A]">
+              <p className="mt-1 text-xs text-body">
                 Please include your order number for faster assistance.
               </p>
             </div>
 
             <div>
-              <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+              <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
                 Support Hours
               </p>
-              <p className="mt-2 text-sm text-[#141414]">
+              <p className="mt-2 text-sm text-ink">
                 Monday – Saturday · 10:00 AM – 6:00 PM IST
               </p>
-              <p className="mt-1 text-xs text-[#3A3A3A]">
+              <p className="mt-1 text-xs text-body">
                 We respond to all email inquiries within 24 business hours.
               </p>
             </div>
@@ -59,30 +47,29 @@ export default function ContactPage() {
 
           <div className="space-y-6">
             <div>
-              <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
-                Orders, Exchanges &amp; Returns
+              <p className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
+                Orders &amp; Claims
               </p>
-              <p className="mt-2 text-sm leading-relaxed text-[#3A3A3A]">
-                Need to cancel an order before dispatch, request a size exchange,
-                or check tracking details? Review our policies below or email us
-                directly.
+              <p className="mt-2 text-sm leading-relaxed text-body">
+                Received a damaged, defective or wrong item? Email us within 7 days of delivery with
+                your order number and photos. Orders cannot be cancelled or exchanged once placed.
               </p>
               <div className="mt-4 flex flex-wrap gap-3 text-xs">
                 <Link
                   href="/shipping-returns"
-                  className="border-b border-[#141414] pb-0.5 text-[#141414] hover:opacity-70"
+                  className="border-b border-ink pb-0.5 text-ink hover:opacity-70"
                 >
-                  Shipping &amp; Returns
+                  Shipping Policy
                 </Link>
                 <Link
                   href="/refund-policy"
-                  className="border-b border-[#141414] pb-0.5 text-[#141414] hover:opacity-70"
+                  className="border-b border-ink pb-0.5 text-ink hover:opacity-70"
                 >
                   Refund &amp; Cancellation
                 </Link>
                 <Link
                   href="/size-guide"
-                  className="border-b border-[#141414] pb-0.5 text-[#141414] hover:opacity-70"
+                  className="border-b border-ink pb-0.5 text-ink hover:opacity-70"
                 >
                   Size Guide
                 </Link>
@@ -92,16 +79,13 @@ export default function ContactPage() {
             <div className="pt-2">
               <Link
                 href="/shop"
-                className="inline-block bg-[#141414] px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#FAF9F6] transition-colors hover:bg-black"
+                className="ob-btn ob-btn-solid"
               >
                 Shop Drop 01
               </Link>
             </div>
           </div>
-        </div>
       </section>
-
-      <Footer />
-    </main>
+    </PageShell>
   );
 }

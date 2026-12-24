@@ -4,27 +4,28 @@ import { PolicyPageView } from "@/components/layout/PolicyPageView";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
+  alternates: { canonical: "/refund-policy" },
   title: "Refund & Cancellation Policy — ORIGINAL BEING",
   description:
-    "Order cancellations, 14-day returns, size exchanges, and refund timelines for Original Being.",
+    "Cancellations, damaged or wrong items, and refund timelines for Original Being.",
 };
 
 const FALLBACK_SECTIONS = [
   {
-    heading: "Order Cancellations",
-    body: "Orders may be cancelled for a full refund before they are dispatched from our studio (typically within 24 hours of purchase). Please email getoriginalbeing@gmail.com immediately with your order number to request a cancellation.",
+    heading: "Cancellations",
+    body: "Orders cannot be cancelled or changed once placed.",
   },
   {
-    heading: "14-Day Returns & Exchanges",
-    body: "Unworn, unwashed garments with original tags and packaging may be returned or exchanged for a different size within 14 days of delivery. Items showing signs of wear, alteration, or missing tags are not eligible for return.",
+    heading: "Returns & Exchanges",
+    body: "We do not accept returns or exchanges for change of mind, wrong size selection, or colour preference. Please use the size guide before ordering.",
   },
   {
-    heading: "Refund Process & Timelines",
-    body: "Once your returned garment is received and inspected at our studio, we will notify you by email. Approved refunds are issued back to your original payment method within 5 to 7 business days (bank or payment gateway processing times may vary slightly).",
+    heading: "Damaged, Defective or Wrong Items",
+    body: "We will replace your item if it arrived damaged, has a manufacturing or print defect, or is not what you ordered. Email getoriginalbeing@gmail.com within 7 days of delivery with your order number and clear photos of the item, label and packaging. If a replacement is not available, we give a full refund including shipping. Any return we ask for is at our cost.",
   },
   {
-    heading: "Damaged or Incorrect Items",
-    body: "If you receive a defective, damaged, or incorrect item, contact getoriginalbeing@gmail.com within 48 hours of delivery with photos of the package and garment. We will arrange a replacement or full refund at no additional cost.",
+    heading: "Refund Timelines",
+    body: "Approved refunds go back to your original payment method. We start them within 2 business days of approval, and they usually arrive in 5 to 7 business days.",
   },
 ];
 

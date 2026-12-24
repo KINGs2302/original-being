@@ -231,7 +231,7 @@ export function LiquidTabs({
       }}
       className={`liquid-nav-track select-none ${className}`}
     >
-      {ready && (
+      {ready && activeIndex >= 0 && (
         <div
           aria-hidden="true"
           className={[
@@ -257,10 +257,10 @@ export function LiquidTabs({
           "relative z-10 shrink-0 whitespace-nowrap rounded-full font-medium uppercase tracking-[0.16em] transition-colors duration-300",
           sizePad,
           item.disabled
-            ? "cursor-not-allowed text-[#7A7A7A]/40 line-through"
+            ? "cursor-not-allowed text-muted/40 line-through"
             : isActive
-              ? "text-[#141414]"
-              : "text-[#141414]/75 hover:text-[#141414]",
+              ? "text-ink"
+              : "text-ink/75 hover:text-ink",
         ].join(" ");
 
         if (item.href) {

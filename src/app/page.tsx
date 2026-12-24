@@ -3,29 +3,25 @@ import { HorizontalLookbookHero } from "@/components/home/HorizontalLookbookHero
 import { BrandManifesto } from "@/components/home/BrandManifesto";
 import { Footer } from "@/components/layout/Footer";
 
-import { Product } from "@/lib/shopify/types";
-
 export const dynamic = "force-dynamic";
 
-function shuffleProducts(items: Product[]): Product[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
+const LOOKBOOK_MAX_PRODUCTS = 5;
 
-const LOOKBOOK_MAX_PRODUCTS = 10;
+export const metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
-  const products = shuffleProducts(await getDrop01Products()).slice(
-    0,
-    LOOKBOOK_MAX_PRODUCTS
-  );
+  // Newest designs that have an on-model photo, in the same order on every visit
+  const products = [...(await getDrop01Products())]
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.modelImage)) - Number(Boolean(a.modelImage)) ||
+        (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+    )
+    .slice(0, LOOKBOOK_MAX_PRODUCTS);
 
   return (
     <main>
+      <h1 className="sr-only">Original Being: heavyweight hoodies, sweatshirts and original designs</h1>
       <HorizontalLookbookHero products={products} />
       <BrandManifesto />
       <Footer />

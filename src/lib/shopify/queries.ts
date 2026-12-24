@@ -10,6 +10,7 @@ export const GET_DROP_01_PRODUCTS_QUERY = `
           id
           handle
           title
+          createdAt
           productType
           category {
             id

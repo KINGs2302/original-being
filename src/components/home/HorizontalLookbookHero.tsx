@@ -16,6 +16,7 @@ import { ChevronLeft, ChevronRight, MoreVertical, X } from "lucide-react";
 import { Product } from "@/lib/shopify/types";
 import { formatPrice, isDarkHex } from "@/lib/shopify/format";
 import { LiquidGlass } from "@/components/layout/LiquidGlass";
+import { sampleGarmentGradient } from "@/components/product/ColorSwatchDot";
 
 const AmbientStageCanvas = dynamic(
   () =>
@@ -92,12 +93,38 @@ function getQualityJourney(product: Product): JourneyStep[] {
   ];
 }
 
-/** Pick the last uploaded design photo for a product, falling back cleanly if needed. */
+const NEUTRAL_STAGE = "#c4c2b8";
+
+/** A soft tint of the garment's own colour, so the dark or pale piece still stands out on it. */
+function stageTint(garmentHex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(garmentHex.slice(i, i + 2), 16));
+  // Cream and white pieces need real depth behind them, or everything washes out
+  if ((r + g + b) / 3 > 200) return r - b > 10 ? "#c6b592" : "#b4b8b2";
+  const soften = (c: number) => Math.round(c + (255 - c) * 0.52).toString(16).padStart(2, "0");
+  return `#${soften(r)}${soften(g)}${soften(b)}`;
+}
+
+/** Reads the colour from each product's front photo. */
+function useStageTints(products: Product[]): Record<string, string> {
+  const [tints, setTints] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    products.forEach((p) => {
+      sampleGarmentGradient(p.images[0]).then((gradient) => {
+        const hex = gradient?.match(/#[0-9a-fA-F]{6}/)?.[0];
+        if (live && hex) setTints((prev) => ({ ...prev, [p.id]: stageTint(hex) }));
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [products]);
+  return tints;
+}
+
+/** The on-model shot when there is one; otherwise the front of the garment, not a sleeve. */
 function getLastDesignPhoto(product: Product): string {
-  const pool = product.characterImages?.length
-    ? product.characterImages
-    : product.images;
-  return pool[pool.length - 1] || product.images[0] || FALLBACK_IMAGE;
+  return product.modelImage || product.images[0] || FALLBACK_IMAGE;
 }
 
 function LookbookPhotoSlot({
@@ -138,12 +165,12 @@ function LookbookPhotoSlot({
       className="pointer-events-auto absolute will-change-transform"
     >
       <Link
-        href={`/products/${product.handle}`}
+        href={`/products/${product.lookbookHandle ?? product.handle}`}
         onClick={handleClick}
         aria-label={`View details for ${product.title}`}
         className={`group relative block h-full w-full overflow-hidden rounded-[22px] transition-all duration-300 ${
           isSelected
-            ? "scale-[1.03] ring-4 ring-[#141414]/65 shadow-[0_24px_60px_rgba(20,20,20,0.28)]"
+            ? "scale-[1.03] ring-4 ring-ink/65 shadow-[0_24px_60px_rgba(20,20,20,0.28)]"
             : ""
         }`}
       >
@@ -159,24 +186,24 @@ function LookbookPhotoSlot({
         {canHover &&
           (compact ? (
             <div className="ob-hover-reveal pointer-events-none absolute inset-x-2 bottom-2.5 flex flex-col items-center gap-1 rounded-2xl border border-white/60 px-2.5 py-2 text-center shadow-[0_8px_20px_rgba(20,20,20,0.16)] liquid-glass-sheet">
-              <p className="w-full truncate text-[10px] font-medium tracking-tight text-[#141414]">
+              <p className="w-full truncate text-[10px] font-medium tracking-tight text-ink">
                 {product.title}
               </p>
-              <span className="rounded-full bg-[#141414] px-2.5 py-1 font-mono-spec text-[8px] font-medium uppercase tracking-[0.14em] text-[#FAF9F6]">
+              <span className="rounded-full bg-ink px-2.5 py-1 font-mono-spec text-[8px] font-medium uppercase tracking-[0.14em] text-canvas">
                 View Details →
               </span>
             </div>
           ) : (
             <div className="ob-hover-reveal pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-2xl border border-white/60 px-3.5 py-2.5 shadow-[0_10px_28px_rgba(20,20,20,0.16)] liquid-glass-sheet">
               <div className="min-w-0">
-                <p className="truncate text-[12px] font-medium tracking-tight text-[#141414]">
+                <p className="truncate text-[12px] font-medium tracking-tight text-ink">
                   {product.title}
                 </p>
-                <p className="font-mono-spec text-[9px] uppercase tracking-[0.14em] text-[#5A5A5A]">
+                <p className="font-mono-spec text-[9px] uppercase tracking-[0.14em] text-body">
                   {formatPrice(product.price, product.currency)}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-[#141414] px-3 py-1.5 font-mono-spec text-[9px] font-medium uppercase tracking-[0.16em] text-[#FAF9F6]">
+              <span className="shrink-0 rounded-full bg-ink px-3 py-1.5 font-mono-spec text-[9px] font-medium uppercase tracking-[0.16em] text-canvas">
                 View Details →
               </span>
             </div>
@@ -230,19 +257,22 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
       );
   const scaledPanelHeight = REFERENCE_HEIGHT * panelScale;
 
-  // Each of the 7 photo frames showcases a distinct randomized design
+  // Five photo frames, one design each
   const slotProducts = Array.from(
-    { length: 7 },
+    { length: 5 },
     (_, offset) =>
       products[(productIndex + offset) % products.length] || products[0]
   );
 
   // Beat-synced spotlight product so Details, Quality Journey & Backdrop match the centered photo
-  const spotlightIndexByBeat = [0, 2, 4, 6];
+  const spotlightIndexByBeat = [0, 2, 4, 4];
   const active =
     slotProducts[spotlightIndexByBeat[activeBeat] ?? 0] || products[0];
 
-  const batchAdvance = products.length > 7 ? 7 : 1;
+  const tints = useStageTints(products);
+  const stageColor = (active && tints[active.id]) || NEUTRAL_STAGE;
+
+  const batchAdvance = products.length > 5 ? 5 : 1;
   const journeySteps = getQualityJourney(active);
 
   // Scroll-driven progress across the 480vh sticky container (4 beats: 0 -> 0.30 -> 0.55 -> 0.80)
@@ -285,17 +315,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
   const photo5X = useTransform(
     scrollYProgress,
     [0, 0.3, 0.55, 0.74, 1],
-    ["0px", "-400px", "-1570px", "-2350px", "-2350px"]
-  );
-  const photo6X = useTransform(
-    scrollYProgress,
-    [0, 0.3, 0.55, 0.74, 1],
-    ["0px", "-400px", "-1340px", "-2430px", "-2430px"]
-  );
-  const photo7X = useTransform(
-    scrollYProgress,
-    [0, 0.3, 0.55, 0.74, 1],
-    ["0px", "-400px", "-1350px", "-2520px", "-2520px"]
+    ["0px", "-400px", "-1570px", "-1840px", "-1840px"]
   );
   const ghostX = useTransform(
     scrollYProgress,
@@ -316,12 +336,6 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
       compact: true,
       style: { left: 1560, bottom: 198, width: 240, height: 378 },
     },
-    {
-      slotIndex: 5,
-      x: photo6X,
-      compact: true,
-      style: { left: 2510, bottom: 198, width: 240, height: 378 },
-    },
   ];
 
   const foregroundSlots: PhotoSlotConfig[] = [
@@ -340,11 +354,6 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
       slotIndex: 4,
       x: photo5X,
       style: { left: 1960, bottom: 54, width: 390, height: 684 },
-    },
-    {
-      slotIndex: 6,
-      x: photo7X,
-      style: { left: 2910, bottom: 54, width: 390, height: 684 },
     },
   ];
 
@@ -434,6 +443,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.("input, textarea, select")) return;
       if (e.key === "ArrowRight") handleNext();
       if (e.key === "ArrowLeft") handlePrev();
     };
@@ -443,7 +453,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
 
   if (!active) return null;
 
-  const isDarkStage = isDarkHex(active.stageBgHex);
+  const isDarkStage = isDarkHex(stageColor);
   const activeListIndex = products.findIndex((p) => p.id === active.id);
   const activeCounterLabel = String(
     (activeListIndex >= 0 ? activeListIndex : productIndex) + 1
@@ -462,7 +472,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
   return (
     <div
       ref={containerRef}
-      style={{ backgroundColor: active.stageBgHex }}
+      style={{ backgroundColor: stageColor, "--stage": stageColor } as React.CSSProperties}
       className="ob-lookbook-stage relative h-[480vh] w-full transition-colors duration-700 ease-out"
     >
       <section
@@ -471,12 +481,13 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
         }}
         style={
           {
-            backgroundColor: active.stageBgHex,
-            "--stage-glow": active.stageGlowHex || "rgba(255, 255, 255, 0.35)",
+            backgroundColor: stageColor,
+            "--stage": stageColor,
+            "--stage-glow": "rgba(255, 255, 255, 0.45)",
           } as React.CSSProperties
         }
         className={`ob-lookbook-stage ob-ambient-stage sticky top-0 h-[100dvh] w-full overflow-hidden transition-colors duration-700 ease-out ${
-          isDarkStage ? "text-[#FAF9F6]" : "text-[#141414]"
+          isDarkStage ? "text-canvas" : "text-ink"
         }`}
       >
         {/* LAYER 1 (z-0): SUBTLE THREE.JS AMBIENT FABRIC WAVE & MOTES */}
@@ -609,18 +620,18 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
               className="liquid-glass-card overflow-y-auto rounded-3xl p-4 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:p-6"
             >
               <div className="flex items-center gap-2">
-                <span className="inline-block h-px w-4 bg-[#141414]/40" />
-                <span className="font-mono-spec text-[9px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+                <span className="inline-block h-px w-4 bg-ink/40" />
+                <span className="font-mono-spec text-[9px] uppercase tracking-[0.18em] text-muted">
                   The Details
                 </span>
               </div>
-              <h2 className="mt-2 text-[15px] font-semibold tracking-tight text-[#141414] sm:mt-2.5 sm:text-[17px]">
+              <h2 className="mt-2 text-[15px] font-semibold tracking-tight text-ink sm:mt-2.5 sm:text-[17px]">
                 {active.colorwayName} · {active.category}
               </h2>
-              <p className="mt-2 line-clamp-4 text-[11.5px] leading-[1.55] text-[#3A3A3A] sm:mt-2.5 sm:line-clamp-5 sm:text-[12px] sm:leading-[1.6]">
+              <p className="mt-2 line-clamp-4 text-[11.5px] leading-[1.55] text-body sm:mt-2.5 sm:line-clamp-5 sm:text-[12px] sm:leading-[1.6]">
                 {active.story}
               </p>
-              <span className="mt-3 inline-block rounded-full border border-[#141414]/15 bg-white/60 px-3 py-1 font-mono-spec text-[9px] uppercase tracking-[0.14em] text-[#141414] sm:mt-4 sm:text-[10px]">
+              <span className="mt-3 inline-block rounded-full border border-ink/15 bg-white/60 px-3 py-1 font-mono-spec text-[9px] uppercase tracking-[0.14em] text-ink sm:mt-4 sm:text-[10px]">
                 {active.gsmSpec}
               </span>
             </div>
@@ -649,24 +660,24 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
               className="liquid-glass-card overflow-y-auto rounded-3xl p-4 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:p-6"
             >
               <div className="flex items-center gap-2">
-                <span className="inline-block h-px w-4 bg-[#141414]/40" />
-                <span className="font-mono-spec text-[9px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+                <span className="inline-block h-px w-4 bg-ink/40" />
+                <span className="font-mono-spec text-[9px] uppercase tracking-[0.18em] text-muted">
                   Quality Journey
                 </span>
               </div>
-              <h2 className="mt-2 text-[15px] font-semibold tracking-tight text-[#141414] sm:mt-2.5 sm:text-[16px]">
+              <h2 className="mt-2 text-[15px] font-semibold tracking-tight text-ink sm:mt-2.5 sm:text-[16px]">
                 From Mill to Studio Finish
               </h2>
               <div className="mt-3 space-y-2 sm:mt-3.5 sm:space-y-3">
                 {journeySteps.map((item) => (
                   <div
                     key={item.step}
-                    className="border-t border-[#141414]/10 pt-2 first:border-t-0 first:pt-0 sm:pt-2.5"
+                    className="border-t border-ink/10 pt-2 first:border-t-0 first:pt-0 sm:pt-2.5"
                   >
-                    <p className="font-mono-spec text-[9px] font-medium uppercase tracking-[0.16em] text-[#5A5A5A]">
+                    <p className="font-mono-spec text-[9px] font-medium uppercase tracking-[0.16em] text-body">
                       {item.step} · {item.label}
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-[1.5] text-[#3A3A3A] sm:mt-1 sm:text-[11.5px] sm:leading-[1.55]">
+                    <p className="mt-0.5 text-[11px] leading-[1.5] text-body sm:mt-1 sm:text-[11.5px] sm:leading-[1.55]">
                       {item.detail}
                     </p>
                   </div>
@@ -682,7 +693,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 ? { opacity: activeBeat === 3 ? 1 : 0 }
                 : { x: offerX, opacity: offerOpacity }
             }
-            className="pointer-events-none absolute inset-0 flex justify-center px-4 lg:items-center lg:pl-[38vw] lg:pr-[4.9vw]"
+            className="pointer-events-none absolute inset-0 flex justify-center px-4 lg:items-center lg:pl-[54vw] lg:pr-[3vw]"
           >
             <div
               style={
@@ -693,7 +704,9 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                     }
                   : undefined
               }
-              className={`flex h-fit max-w-[360px] flex-col items-center overflow-y-auto text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-lg:liquid-glass-card max-lg:rounded-3xl max-lg:p-5 max-lg:backdrop-blur-md lg:max-w-[380px] lg:overflow-visible ${
+              className={`flex h-fit max-w-[360px] flex-col items-center overflow-y-auto text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:max-w-[380px] lg:overflow-visible ${
+                isCompactLayout ? "liquid-glass-card rounded-3xl p-5" : ""
+              } ${
                 activeBeat === 3 ? "pointer-events-auto" : "pointer-events-none"
               }`}
             >
@@ -702,8 +715,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                   style={prefersReducedMotion ? undefined : { y: offerMaskY }}
                   className={`font-mono-spec text-[9px] uppercase tracking-[0.22em] sm:text-[10px] ${
                     isDarkStage
-                      ? "text-[#141414]/70 lg:text-[#FAF9F6]/70"
-                      : "text-[#7A7A7A]"
+                      ? "text-ink/70 lg:text-[#FAF9F6]/70"
+                      : "text-muted"
                   }`}
                 >
                   Original Being · Full Collection
@@ -719,8 +732,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                   }
                   className={`text-[26px] leading-tight font-semibold uppercase tracking-[0.06em] sm:text-[34px] lg:text-[52px] ${
                     isDarkStage
-                      ? "text-[#141414] lg:text-[#FAF9F6]"
-                      : "text-[#141414]"
+                      ? "text-ink lg:text-[#FAF9F6]"
+                      : "text-ink"
                   }`}
                 >
                   ORIGINAL BEING
@@ -732,8 +745,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                   style={prefersReducedMotion ? undefined : { y: offerMaskY }}
                   className={`text-[11.5px] leading-[1.6] sm:text-[13px] sm:leading-[1.65] ${
                     isDarkStage
-                      ? "text-[#3A3A3A] lg:text-[#FAF9F6]/80"
-                      : "text-[#3A3A3A]"
+                      ? "text-body lg:text-[#FAF9F6]/80"
+                      : "text-body"
                   }`}
                 >
                   Small-batch heavyweight cotton, loopback French terry, and
@@ -754,8 +767,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                     href="/shop"
                     className={`ob-cta-primary inline-flex h-[42px] items-center justify-center rounded-full px-7 text-[10px] font-semibold uppercase tracking-[0.2em] shadow-[0_10px_28px_rgba(20,20,20,0.18)] transition-all hover:-translate-y-0.5 active:scale-[0.97] sm:h-[48px] sm:px-9 sm:text-[11px] ${
                       isDarkStage
-                        ? "bg-[#141414] text-[#FAF9F6] lg:bg-[#FAF9F6] lg:text-[#141414] lg:hover:bg-white"
-                        : "bg-[#141414] text-[#FAF9F6] hover:bg-black"
+                        ? "bg-ink text-canvas lg:bg-[#FAF9F6] lg:text-[#141414] lg:hover:bg-white"
+                        : "bg-ink text-canvas hover:opacity-90"
                     }`}
                   >
                     Explore Store →
@@ -779,10 +792,10 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
             >
               <div className="liquid-sheet-backdrop flex items-center justify-between gap-2.5 rounded-2xl border border-white/70 p-3 shadow-[0_14px_34px_rgba(20,20,20,0.2)]">
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[#141414]">
+                  <p className="truncate text-xs font-semibold text-ink">
                     {previewProduct.title}
                   </p>
-                  <p className="font-mono-spec text-[10px] uppercase tracking-[0.14em] text-[#5A5A5A]">
+                  <p className="font-mono-spec text-[10px] uppercase tracking-[0.14em] text-body">
                     {formatPrice(previewProduct.price, previewProduct.currency)} ·{" "}
                     {previewProduct.colorwayName}
                   </p>
@@ -790,7 +803,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Link
                     href={`/products/${previewProduct.handle}`}
-                    className="rounded-full bg-[#141414] px-3.5 py-2 font-mono-spec text-[9px] font-medium uppercase tracking-[0.16em] text-[#FAF9F6]"
+                    className="rounded-full bg-ink px-3.5 py-2 font-mono-spec text-[9px] font-medium uppercase tracking-[0.16em] text-canvas"
                   >
                     View Details →
                   </Link>
@@ -798,7 +811,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                     type="button"
                     onClick={() => setPreviewSlotIndex(null)}
                     aria-label="Close garment preview"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white/70 text-[#141414]"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white/70 text-ink"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -821,9 +834,9 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                 exit={{ y: 12, opacity: 0, scaleY: 0.94 }}
                 transition={{ type: "spring", stiffness: 280, damping: 28 }}
                 style={{ transformOrigin: "bottom" }}
-                className="liquid-sheet-backdrop liquid-sheet-lip mb-2.5 w-[min(290px,calc(100vw-24px))] rounded-2xl p-2 text-[#1A1A1A] sm:mb-3"
+                className="liquid-sheet-backdrop liquid-sheet-lip mb-2.5 w-[min(290px,calc(100vw-24px))] rounded-2xl p-2 text-ink sm:mb-3"
               >
-                <p className="px-3 py-1.5 font-mono-spec text-[9px] uppercase tracking-[0.18em] text-[#5A5A5A]">
+                <p className="px-3 py-1.5 font-mono-spec text-[9px] uppercase tracking-[0.18em] text-body">
                   Collection ({products.length})
                 </p>
                 <div className="max-h-60 space-y-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -833,8 +846,8 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
                       onClick={() => selectProduct(idx)}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors ${
                         p.id === active.id
-                          ? "liquid-glass-card font-medium text-[#141414]"
-                          : "hover:bg-white/50"
+                          ? "liquid-glass-card font-medium text-ink"
+                          : "hover:bg-ink/10"
                       }`}
                     >
                       <span className="truncate capitalize">{p.title}</span>
@@ -856,12 +869,12 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
           >
             <button
               onClick={handleNext}
-              className="flex min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-[12px] font-medium text-[#141414] transition-colors hover:bg-white/35 sm:gap-3 sm:px-5 sm:text-[13px]"
+              className="flex min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-[12px] font-medium text-ink transition-colors hover:bg-ink/10 sm:gap-3 sm:px-5 sm:text-[13px]"
             >
               <span className="shrink-0 font-mono-spec text-[11px] sm:text-[12px]">
                 {activeCounterLabel}
               </span>
-              <span className="inline-block h-px w-3.5 shrink-0 bg-[#141414]/40 sm:w-5" />
+              <span className="inline-block h-px w-3.5 shrink-0 bg-ink/40 sm:w-5" />
               <span className="shrink-0 font-mono-spec text-[11px] sm:text-[12px]">
                 {String(products.length).padStart(2, "0")}
               </span>
@@ -873,7 +886,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
             <button
               onClick={() => setMenuOpen((o) => !o)}
               aria-label="Open all products menu"
-              className="flex w-[38px] shrink-0 items-center justify-center border-l border-[#141414]/10 text-[#141414] transition-colors hover:bg-white/35 sm:w-[44px]"
+              className="flex w-[38px] shrink-0 items-center justify-center border-l border-ink/10 text-ink transition-colors hover:bg-ink/10 sm:w-[44px]"
             >
               <MoreVertical className="h-4 w-4" />
             </button>
@@ -893,7 +906,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
               handlePrev();
             }}
             aria-label="Previous slide"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#1A1A1A] transition-colors hover:bg-white/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1A1A1A] sm:h-10 sm:w-10"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink sm:h-10 sm:w-10"
           >
             <ChevronLeft className="h-4 w-4 stroke-[1.25] sm:h-5 sm:w-5" />
           </button>
@@ -903,7 +916,7 @@ export function HorizontalLookbookHero({ products }: HorizontalLookbookHeroProps
               handleNext();
             }}
             aria-label="Next slide"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#1A1A1A] transition-colors hover:bg-white/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1A1A1A] sm:h-10 sm:w-10"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink sm:h-10 sm:w-10"
           >
             <ChevronRight className="h-4 w-4 stroke-[1.25] sm:h-5 sm:w-5" />
           </button>

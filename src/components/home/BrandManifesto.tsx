@@ -30,17 +30,17 @@ const PILLARS = [
 
 export function BrandManifesto() {
   return (
-    <section className="ob-ambient-stage border-y border-[#D6D3CD] bg-[#FAF9F6] px-5 py-20 text-[#141414] md:px-10 lg:px-14">
-      <div className="mx-auto max-w-7xl">
+    <section className="px-3 pt-6 text-ink sm:px-6">
+      <div className="ob-glass mx-auto max-w-7xl rounded-3xl p-6 md:p-10">
         <div className="grid gap-10 md:grid-cols-12 md:items-end">
           <div className="md:col-span-7">
-            <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-[#7A7A7A]">
+            <p className="font-mono-spec text-[10px] uppercase tracking-[0.2em] text-muted">
               Philosophy · In-House Design &amp; Manufacturing
             </p>
             <h2 className="font-serif-editorial mt-3 text-3xl leading-[1.08] tracking-[-0.01em] md:text-5xl">
               Every piece is designed and manufactured in-house for quiet permanence.
             </h2>
-            <p className="mt-4 max-w-xl text-xs leading-relaxed text-[#3A3A3A] md:text-sm">
+            <p className="mt-4 max-w-xl text-xs leading-relaxed text-body md:text-sm">
               From initial pattern drafting and custom fabric sourcing to cutting,
               stitching, and finishing, all design and manufacturing happens in-house
               in small-batch runs.
@@ -49,14 +49,14 @@ export function BrandManifesto() {
           <div className="flex flex-wrap items-center gap-6 md:col-span-5 md:justify-end">
             <Link
               href="/shop"
-              className="inline-flex items-center gap-2 rounded-full bg-[#141414] px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#FAF9F6] transition-all hover:bg-black active:scale-[0.98]"
+              className="ob-btn ob-btn-solid"
             >
               <span>Shop Collection</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               href="/about"
-              className="liquid-glass liquid-glass-interactive inline-flex items-center gap-2 rounded-full px-5 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#141414]"
+              className="ob-btn ob-btn-glass"
             >
               <span>Read Brand Story</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -64,7 +64,7 @@ export function BrandManifesto() {
           </div>
         </div>
 
-        <div className="mt-14 grid gap-6 border-t border-[#E2DFD7] pt-10 md:grid-cols-3">
+        <div className="mt-14 grid gap-6 border-t border-line pt-10 md:grid-cols-3">
           {PILLARS.map((pillar) => (
             <Link
               key={pillar.index}
@@ -73,18 +73,18 @@ export function BrandManifesto() {
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-[#7A7A7A]">
+                  <span className="font-mono-spec text-[10px] uppercase tracking-[0.18em] text-muted">
                     {pillar.index} · {pillar.spec}
                   </span>
                 </div>
-                <h3 className="mt-3 text-lg font-medium tracking-tight text-[#141414]">
+                <h3 className="mt-3 text-lg font-medium tracking-tight text-ink">
                   {pillar.title}
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#3A3A3A]">
+                <p className="mt-2 text-xs leading-relaxed text-body">
                   {pillar.description}
                 </p>
               </div>
-              <span className="mt-5 inline-flex items-center gap-1.5 font-mono-spec text-[10px] uppercase tracking-[0.16em] text-[#141414] group-hover:underline">
+              <span className="mt-5 inline-flex items-center gap-1.5 font-mono-spec text-[10px] uppercase tracking-[0.16em] text-ink group-hover:underline">
                 Explore Category
                 <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
               </span>

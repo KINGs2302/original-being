@@ -22,23 +22,28 @@ const STORAGE_KEY = "original-being-drop01-cart";
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setItems(JSON.parse(saved));
+      const parsed = saved ? JSON.parse(saved) : null;
+      if (Array.isArray(parsed)) setItems(parsed);
     } catch {
       // Ignore storage errors
     }
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
+    // Writing before the saved bag is loaded would overwrite it with []
+    if (!hydrated) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
       // Ignore storage errors
     }
-  }, [items]);
+  }, [items, hydrated]);
 
   const addItem = (incoming: Omit<CartItem, "quantity">) => {
     setItems((prev) => {

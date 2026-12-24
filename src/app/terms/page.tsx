@@ -4,6 +4,7 @@ import { PolicyPageView } from "@/components/layout/PolicyPageView";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms & Conditions — ORIGINAL BEING",
   description:
     "Terms of service governing purchases and use of the Original Being storefront.",
@@ -20,11 +21,11 @@ const FALLBACK_SECTIONS = [
   },
   {
     heading: "Pricing & Payments",
-    body: "All prices displayed on product pages are listed clearly prior to checkout. Taxes, duties, and shipping fees (where applicable) are calculated transparently at Shopify Checkout. We reserve the right to cancel or refund orders placed with an obvious pricing error.",
+    body: "Prices are in Indian Rupees (INR). Shipping charges and any applicable taxes are shown at checkout. We accept prepaid payment only. We may cancel and fully refund orders placed with an obvious pricing error.",
   },
   {
     heading: "Orders & Availability",
-    body: "Once your order is confirmed, you will receive an email confirmation with your order reference. In the rare event an item becomes unavailable after checkout, we will notify you immediately and issue a full refund.",
+    body: "Once your order is confirmed, you will receive an email with your order reference. Orders cannot be cancelled or changed once placed. If an item becomes unavailable, we will tell you and issue a full refund.",
   },
   {
     heading: "Intellectual Property",
